@@ -585,6 +585,7 @@
 
   & .article-row {
     display: grid;
+    min-width: 0;
     gap: 1.25rem;
     margin-top: 3rem;
   }
@@ -598,7 +599,13 @@
   }
 
   & .article-row-media > figure {
+    min-width: 0;
     margin: 0;
+  }
+
+  & .article-row-media,
+  & .article-row-text {
+    min-width: 0;
   }
 
   /*
@@ -607,7 +614,9 @@
    * the shape, size and fit on narrow screens.
    */
   & .article-row-media img {
+    display: block;
     width: var(--article-img-width, 100%);
+    max-width: 100%;
     height: var(--article-img-height, auto);
     aspect-ratio: var(--article-img-ratio, 3 / 4);
     object-fit: var(--article-img-fit, cover);
@@ -642,6 +651,20 @@
 
   & .article-row-text {
     line-height: 1.8;
+  }
+
+  /* Standalone images in the text column share a row of three compact images. */
+  & .article-row-text > figure {
+    display: inline-block;
+    width: calc(33.333% - 0.75rem);
+    margin: 1rem 0.5rem 1rem 0;
+    vertical-align: top;
+  }
+
+  & .article-row-text > figure img {
+    display: block;
+    width: 100%;
+    height: auto;
   }
 
   & .article-row-text > * + * {
@@ -718,6 +741,12 @@
       display: contents;
     }
 
+    & .article-row-text > figure {
+      display: block;
+      width: 100%;
+      margin: 1rem 0;
+    }
+
     & .article-row-text > h2:first-child {
       order: -1;
       margin-bottom: 1rem;
@@ -775,11 +804,6 @@
       order: 2;
     }
 
-    & .article-row-media {
-      position: sticky;
-      top: 6rem;
-    }
-
     & .article-row-text {
       font-size: 1rem;
     }
@@ -821,7 +845,43 @@
   box-shadow: var(--shadow-card);
 }
 
+/* Keep article photos compact in the admin preview without changing the public article layout. */
+.article-editor-preview img {
+  width: auto;
+  max-width: 100%;
+  max-height: 200px;
+  height: auto;
+  object-fit: contain;
+}
+
 .article-image-layout figcaption {
+  margin-top: 0.6rem;
+  color: var(--color-muted);
+  font-size: 0.875rem;
+  text-align: center;
+}
+
+.article-inline-image-gallery {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1rem;
+  margin-block: 2rem;
+}
+
+.article-inline-image-gallery > figure {
+  min-width: 0;
+  margin: 0;
+}
+
+.article-inline-image-gallery img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+}
+
+.article-inline-image-gallery figcaption {
   margin-top: 0.6rem;
   color: var(--color-muted);
   font-size: 0.875rem;
@@ -860,6 +920,12 @@
 
   .article-image-layout--with-text[data-side="right"] figure {
     order: 0;
+  }
+}
+
+@media (width < 48rem) {
+  .article-inline-image-gallery {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 

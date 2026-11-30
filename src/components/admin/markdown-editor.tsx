@@ -261,7 +261,7 @@ export function MarkdownEditor({
             {value.trim() ? (
               <MarkdownContent
                 markdown={value}
-                className="prose-tn max-w-none text-base"
+                className="article-editor-preview prose-tn max-w-none text-base"
                 onRemoveImage={({ start, end }) => {
                   if (
                     window.confirm(

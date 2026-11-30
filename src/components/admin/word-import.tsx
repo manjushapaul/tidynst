@@ -177,6 +177,74 @@ export function WordImport({ csrf }: { csrf: string }) {
         </div>
       </section>
 
+      <section
+        aria-labelledby="word-import-rules"
+        className="rounded-(--radius-card) border border-line bg-surface p-5 sm:p-6"
+      >
+        <h2 id="word-import-rules" className="font-sans text-base font-semibold tracking-normal">
+          Document format rules
+        </h2>
+        <ul className="mt-3 list-disc space-y-1.5 pl-5 text-sm text-muted">
+          <li>
+            Upload one Word <code>.docx</code> file (up to 10 MB). PDF and other file types are not supported.
+          </li>
+          <li>
+            Put each article between its own <code>=== ARTICLE START ===</code> and{" "}
+            <code>=== ARTICLE END ===</code> lines.
+          </li>
+          <li>
+            Include a <code>title:</code> line and a <code>body:</code> section for every article. Put
+            metadata lines before <code>body:</code>.
+          </li>
+          <li>
+            Use Markdown in the body, such as <code>## Section heading</code>, <code>**bold**</code>, lists
+            and links. Word styling and pictures are ignored.
+          </li>
+          <li>
+            Use a category name or slug. Subcategory, topic and product names must match items in this site.
+          </li>
+          <li>
+            A matching article title creates a new draft revision; a new title creates a new draft. Importing
+            never publishes.
+          </li>
+        </ul>
+        <details className="mt-4">
+          <summary className="cursor-pointer text-sm font-medium text-oak-deep">
+            Show the article template
+          </summary>
+          <pre className="mt-3 overflow-x-auto rounded-xl bg-canvas p-4 font-mono text-xs leading-relaxed text-ink">
+            {[
+              "=== ARTICLE START ===",
+              "CMS FIELDS",
+              "title: Article title",
+              "slug: article-title",
+              "excerpt: A short summary for this article.",
+              "category: Bathroom",
+              "subcategory: Storage and Shelves",
+              "topics: [Towel Storage, Bath Accessories]",
+              "products: []",
+              "submitForReview: false",
+              "body:",
+              "Introductory paragraph.",
+              "",
+              "## First section",
+              "Article text goes here.",
+              "",
+              "## Second section",
+              "More article text goes here.",
+              "closing:",
+              "Optional final thoughts.",
+              "faqs:",
+              "Q1: A frequently asked question?",
+              "A1: Its answer.",
+              "=== ARTICLE END ===",
+              "",
+              "Repeat the marker pair and fields for each article.",
+            ].join("\n")}
+          </pre>
+        </details>
+      </section>
+
       {problems.length ? (
         <div role="alert" className="rounded-xl bg-danger-pale px-4 py-3 text-sm text-danger">
           {problems.map((problem) => (

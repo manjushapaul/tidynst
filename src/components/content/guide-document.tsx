@@ -225,10 +225,8 @@ export function GuideDocument({
               </div>
             </div>
             {showToc ? (
-              <aside className="hidden lg:block">
-                <div className="sticky top-24">
-                  <TableOfContents headings={headings} />
-                </div>
+              <aside className="hidden lg:sticky lg:top-24 lg:block lg:self-start">
+                <TableOfContents headings={headings} />
               </aside>
             ) : null}
           </div>

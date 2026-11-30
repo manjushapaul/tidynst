@@ -202,7 +202,13 @@ function editableComponents({
       return (
         <span className="relative block">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={image.src} alt={alt ?? ""} loading="lazy" decoding="async" />
+          <img
+            src={image.src}
+            alt={alt ?? ""}
+            loading="lazy"
+            decoding="async"
+            style={ownImageStyle(image.style)}
+          />
           {start !== undefined && end !== undefined ? (
             <span className="absolute top-2 right-2 flex gap-1.5">
               {onEditImage ? (
@@ -285,6 +291,32 @@ function takeFirstImage(section: HastChild[]): HastElement | null {
   return null;
 }
 
+/** Consecutive standalone images are grouped into a three-column row. */
+function groupAdjacentImages(section: HastChild[]): HastChild[] {
+  const output: HastChild[] = [];
+  let images: HastChild[] = [];
+  const flush = () => {
+    if (images.length > 1) {
+      output.push(hastElement("div", "article-inline-image-gallery", images));
+    } else {
+      output.push(...images);
+    }
+    images = [];
+  };
+
+  for (const child of section) {
+    if (images.length > 0 && isBlank(child)) continue;
+    if (child.type === "element" && child.tagName === "p" && standaloneImage(child)) {
+      images.push(child);
+    } else {
+      flush();
+      output.push(child);
+    }
+  }
+  flush();
+  return output;
+}
+
 /**
  * Article layout: every `##` section that contains a library image becomes a two-column row, with
  * the section's first image in one column and the heading and text in the other. Narrow screens
@@ -308,7 +340,10 @@ export function rehypeImageRows() {
         hastElement(
           "div",
           "article-row",
-          [hastElement("div", "article-row-media", [image]), hastElement("div", "article-row-text", section)],
+          [
+            hastElement("div", "article-row-media", [image]),
+            hastElement("div", "article-row-text", groupAdjacentImages(section)),
+          ],
           { dataSide: side },
         ),
       );

@@ -34,7 +34,7 @@ export default async function CategoriesPage({ searchParams }: Props) {
     <>
       <AdminPageHeader
         title="Categories"
-        description="Pick a category to edit its description and subcategories. Subcategory names appear on the category page, with specific subcategories listed on each subcategory page."
+        description="Pick a category to edit its name, description and subcategories. Category addresses stay the same when you rename them."
       />
       <CategoryManager csrf={session.csrfToken} sections={sections} active={active} />
     </>

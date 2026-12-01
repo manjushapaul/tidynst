@@ -16,7 +16,7 @@ import {
   createSubcategoryAction,
   deleteGroupAction,
   deleteSubcategoryAction,
-  updateCategoryIntroAction,
+  updateCategoryDetailsAction,
   updateGroupAction,
   updateSubcategoryAction,
 } from "./actions";
@@ -141,7 +141,8 @@ function SubcategoryCard({
         <span className="min-w-0">
           <span className="block font-medium text-ink">{group.name}</span>
           <span className="mt-0.5 block truncate text-xs text-muted">
-            {specificSubcategories.length} {specificSubcategories.length === 1 ? "specific subcategory" : "specific subcategories"} ·{" "}
+            {specificSubcategories.length}{" "}
+            {specificSubcategories.length === 1 ? "specific subcategory" : "specific subcategories"} ·{" "}
             {subcategoryPath(category, group.slug)}
           </span>
         </span>
@@ -221,7 +222,12 @@ function SubcategoryCard({
           {specificSubcategories.length ? (
             <ul className="mt-3 grid gap-2">
               {specificSubcategories.map((item) => (
-                <SpecificSubcategoryRow key={`${item.id}:${item.name}`} csrf={csrf} category={category} item={item} />
+                <SpecificSubcategoryRow
+                  key={`${item.id}:${item.name}`}
+                  csrf={csrf}
+                  category={category}
+                  item={item}
+                />
               ))}
             </ul>
           ) : (
@@ -300,13 +306,30 @@ function CategoryPanel({ csrf, section }: { csrf: string; section: Section }) {
           </Link>
           <SavedForm
             key={`${section.slug}:${section.intro}`}
-            action={updateCategoryIntroAction}
+            action={updateCategoryDetailsAction}
             csrf={csrf}
             className="mt-5 grid gap-3"
           >
             {(state) => (
               <>
                 <input type="hidden" name="category" value={section.slug} />
+                <Field
+                  label="Main category name"
+                  error={state?.fieldErrors?.name}
+                  hint="Shown on category cards and the category page. Its address stays the same."
+                >
+                  {(props) => (
+                    <input
+                      {...props}
+                      name="name"
+                      required
+                      minLength={2}
+                      maxLength={HOMEPAGE_LIMITS.categoryNameMax}
+                      defaultValue={section.name}
+                      className={inputClasses}
+                    />
+                  )}
+                </Field>
                 <Field
                   label="Description"
                   error={state?.fieldErrors?.intro}
@@ -395,7 +418,9 @@ function CategoryPanel({ csrf, section }: { csrf: string; section: Section }) {
             Subcategories ({section.groups.length})
           </h3>
           {section.groups.length ? (
-            <p className="text-xs text-muted">Open one to edit its name, description and specific subcategories.</p>
+            <p className="text-xs text-muted">
+              Open one to edit its name, description and specific subcategories.
+            </p>
           ) : null}
         </div>
         {section.groups.length === 0 ? (

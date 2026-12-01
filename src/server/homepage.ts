@@ -132,11 +132,12 @@ async function persistHomepage(db: Db, actor: Actor, content: HomepageContent): 
   });
 }
 
-/** The paragraph under a main category name, edited from the Categories screen. */
-export async function updateCategoryIntro(
+/** The public name and paragraph for a main category, edited from the Categories screen. */
+export async function updateCategoryDetails(
   db: Db,
   actor: Actor,
   category: string,
+  name: string,
   intro: string,
 ): Promise<void> {
   assertCan(actor, "site.manage");
@@ -145,16 +146,17 @@ export async function updateCategoryIntro(
   const next = {
     ...current,
     categories: current.categories.map((item) =>
-      item.slug === category ? { ...item, intro: intro.trim() } : item,
+      item.slug === category ? { ...item, name: name.trim(), intro: intro.trim() } : item,
     ),
   };
   const parsed = homepageContentSchema.safeParse(next);
   if (!parsed.success) {
-    const issue = parsed.error.issues.find((item) => item.path.at(-1) === "intro");
-    const message =
-      issue?.message ??
-      `Description must be between 40 and ${HOMEPAGE_LIMITS.introMax} characters.`;
-    throw new HomepageFormError(message, { intro: message });
+    const fieldErrors: Record<string, string> = {};
+    for (const issue of parsed.error.issues) {
+      const field = issue.path.at(-1);
+      if (field === "name" || field === "intro") fieldErrors[field] ??= issue.message;
+    }
+    throw new HomepageFormError("Check the highlighted fields.", fieldErrors);
   }
   await persistHomepage(db, actor, parsed.data);
 }

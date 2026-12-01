@@ -5,7 +5,7 @@ import type { ActionState } from "@/server/actions";
 import { actionError } from "@/server/actions";
 import { requireAction } from "@/server/auth/request";
 import { getDb } from "@/server/db";
-import { updateCategoryIntro } from "@/server/homepage";
+import { updateCategoryDetails } from "@/server/homepage";
 import { revalidatePublicContent } from "@/server/revalidate-public";
 import {
   createGroup,
@@ -28,13 +28,19 @@ function refreshAdmin() {
   revalidatePublicContent();
 }
 
-export async function updateCategoryIntroAction(
+export async function updateCategoryDetailsAction(
   _previous: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
   try {
     const session = await requireAction(formData, "site.manage");
-    await updateCategoryIntro(getDb(), session.user, field(formData, "category"), field(formData, "intro"));
+    await updateCategoryDetails(
+      getDb(),
+      session.user,
+      field(formData, "category"),
+      field(formData, "name"),
+      field(formData, "intro"),
+    );
     refreshAdmin();
     revalidatePath("/");
     return { ok: true, message: "Category saved." };

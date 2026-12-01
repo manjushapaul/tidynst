@@ -4,8 +4,8 @@ import { isDefaultFeaturedImageStyle } from "./featured-image-style";
 import type { GuideContent } from "./guide-schema";
 
 /**
- * Stable SHA-256 over every material field. Topic order is not meaningful and is sorted;
- * product and FAQ order is meaningful (it is the reading order) and is preserved.
+ * Stable SHA-256 over every material field. Product and FAQ order is meaningful (it is the reading
+ * order) and is preserved.
  */
 export function guideContentHash(content: GuideContent): string {
   const canonical = [
@@ -17,7 +17,6 @@ export function guideContentHash(content: GuideContent): string {
     // Appended only when set so articles saved before subcategories existed keep their stored hash.
     ...(content.subcategoryId ? [content.subcategoryId] : []),
     ...(content.subcategoryGroupId ? [content.subcategoryGroupId] : []),
-    [...content.topicIds].sort(),
     content.products.map((item) => [item.productId, item.note]),
     content.seoTitle,
     content.seoDescription,

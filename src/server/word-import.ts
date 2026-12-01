@@ -12,6 +12,7 @@ import {
 import { slugify } from "@/lib/content/slug";
 import { type ArticleBatch, type ParsedArticle, parseArticleBatch } from "@/lib/import/article-batch";
 import { DocxReadError, docxParagraphs } from "@/lib/import/docx";
+import { PdfReadError, pdfParagraphs } from "@/lib/import/pdf";
 import { AuthorizationError, can, type Actor } from "@/server/auth/permissions";
 import { AutomationError, resolveCatalogNames } from "@/server/automation";
 import { GuideFormError, SaveConflictError } from "@/server/guides/errors";
@@ -21,18 +22,34 @@ import { createGuide, saveGuide } from "@/server/guides/workflow";
 import { UserInputError } from "@/server/users";
 
 /**
- * Imports articles from a Word document written in the article template (see
+ * Imports articles from a Word document or PDF written in the article template (see
  * src/lib/import/article-batch.ts). An article whose title matches an existing one updates it as a
  * new draft revision; any other article becomes a new draft. Nothing is ever published.
  */
 
-export const WORD_IMPORT_MAX_BYTES = 10 * 1024 * 1024;
+export const ARTICLE_IMPORT_MAX_BYTES = 10 * 1024 * 1024;
+/** @deprecated Use ARTICLE_IMPORT_MAX_BYTES. */
+export const WORD_IMPORT_MAX_BYTES = ARTICLE_IMPORT_MAX_BYTES;
 
 export function readWordArticles(bytes: Uint8Array): ArticleBatch {
   try {
     return parseArticleBatch(docxParagraphs(bytes));
   } catch (error) {
     if (error instanceof DocxReadError) throw new UserInputError(error.message);
+    throw error;
+  }
+}
+
+/** Reads one supported source file into the shared article batch format. */
+export async function readArticleDocument(bytes: Uint8Array, filename: string): Promise<ArticleBatch> {
+  const extension = filename.toLowerCase().split(".").pop();
+  try {
+    if (extension === "docx") return readWordArticles(bytes);
+    if (extension === "pdf") return parseArticleBatch(await pdfParagraphs(bytes));
+    throw new UserInputError("Choose a Word (.docx) or PDF (.pdf) document.");
+  } catch (error) {
+    if (error instanceof UserInputError) throw error;
+    if (error instanceof PdfReadError) throw new UserInputError(error.message);
     throw error;
   }
 }
@@ -71,7 +88,6 @@ function newContent(article: ParsedArticle, names: Names): GuideContentInput {
     category: names.category,
     subcategoryId: names.subcategoryId,
     subcategoryGroupId: names.subcategoryGroupId,
-    topicIds: names.topicIds,
     products: names.products,
     seoTitle: article.seoTitle,
     seoDescription: article.seoDescription,
@@ -112,7 +128,6 @@ function updatedContent(
     subcategoryId = null;
     notes.push("Category changed, so the subcategory was cleared.");
   }
-  if (!article.topics.length && existing.topicIds.length) notes.push("Keeps its topics (none listed).");
   if (!article.products.length && existing.products.length) notes.push("Keeps its products (none listed).");
   if (!article.faqs.length && existing.faqs.length) notes.push("Keeps its FAQs (none listed).");
 
@@ -127,7 +142,6 @@ function updatedContent(
       category,
       subcategoryId,
       subcategoryGroupId,
-      topicIds: article.topics.length ? names.topicIds : existing.topicIds,
       products: article.products.length ? names.products : existing.products,
       seoTitle: article.seoTitle ?? existing.seoTitle,
       seoDescription: article.seoDescription ?? existing.seoDescription,
@@ -162,11 +176,29 @@ async function planArticle(
   };
 
   let names: Names | null = null;
+  const catalogNotes: string[] = [];
   try {
     names = await resolveCatalogNames(db, article);
   } catch (error) {
     if (!(error instanceof AutomationError)) throw error;
-    problems.push(...Object.values(error.fieldErrors));
+    // Subcategories are optional at import time. If the category is valid but the
+    // supplied subcategory is not configured, import under the category alone so
+    // an owner can assign the right subcategory during review.
+    if (error.fieldErrors.subcategory) {
+      try {
+        names = await resolveCatalogNames(db, { ...article, subcategory: null });
+        catalogNotes.push(
+          article.subcategory
+            ? `Imported under ${article.category} only; subcategory "${article.subcategory}" is not configured and can be assigned during review.`
+            : `Imported under ${article.category} only; a subcategory can be assigned during review.`,
+        );
+      } catch (fallbackError) {
+        if (!(fallbackError instanceof AutomationError)) throw fallbackError;
+        problems.push(...Object.values(fallbackError.fieldErrors));
+      }
+    } else {
+      problems.push(...Object.values(error.fieldErrors));
+    }
   }
 
   const matches = article.title
@@ -180,7 +212,7 @@ async function planArticle(
       `${matches.length} articles already have this title, so it is not clear which one to update.`,
     );
   }
-  if (problems.length || !names) return planned;
+  if (problems.length || !names) return { ...planned, notes: catalogNotes };
 
   const match = matches[0];
   if (match) {
@@ -199,7 +231,7 @@ async function planArticle(
       action: problems.length ? "skip" : "update",
       guideId: existing.id,
       published: existing.publishedRevisionId !== null,
-      notes,
+      notes: [...catalogNotes, ...notes],
       content,
       version: existing.version,
     };
@@ -217,7 +249,12 @@ async function planArticle(
     .limit(1);
   if (taken) problems.push(`The address "${content.slug}" is already used by "${taken.title}".`);
   problems.push(...contentProblems(content));
-  return { ...planned, action: problems.length ? "skip" : "create", content };
+  return {
+    ...planned,
+    action: problems.length ? "skip" : "create",
+    notes: catalogNotes,
+    content,
+  };
 }
 
 function publicItem({

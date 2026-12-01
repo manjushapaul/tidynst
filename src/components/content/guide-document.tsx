@@ -18,7 +18,7 @@ import { formatDate } from "@/lib/format";
 import { guideShareImage } from "@/lib/seo/metadata";
 import { articleJsonLd } from "@/lib/seo/structured-data";
 import { site } from "@/lib/site";
-import type { GuideSummary, PublicImage, PublicProduct, PublicTopic } from "@/server/public-content";
+import type { GuideSummary, PublicImage, PublicProduct } from "@/server/public-content";
 import type { CategorySlug } from "@/content/categories";
 import type { GuideFaq } from "@/db/schema";
 
@@ -35,7 +35,6 @@ export type GuideDocumentModel = {
   updatedAt: Date;
   firstPublishedAt: Date | null;
   image: PublicImage | null;
-  topics: PublicTopic[];
   products: PublicProduct[];
   faqs: GuideFaq[];
   articleImageStyle: ArticleImageStyle;
@@ -46,7 +45,7 @@ export type GuideDocumentModel = {
 export function GuideDocument({
   guide,
   related = [],
-  topics = [],
+  subcategories = [],
   section = [],
   structuredData = true,
   banner,
@@ -57,8 +56,8 @@ export function GuideDocument({
   guide: GuideDocumentModel;
   related?: GuideSummary[];
   /** Subcategory buttons for this article. Filled from published guides, like related guides. */
-  topics?: readonly { id: string; name: string; href: string }[];
-  /** The subcategory and topic the article is filed under, shown between the category and the title. */
+  subcategories?: readonly { id: string; name: string; href: string }[];
+  /** The subcategory and specific area the article is filed under. */
   section?: readonly { name: string; href: string }[];
   structuredData?: boolean;
   banner?: ReactNode;
@@ -176,19 +175,19 @@ export function GuideDocument({
               <GuideProducts products={guide.products} siteName={siteName} />
               <GuideFaqs faqs={guide.faqs} />
               <div className="mt-14 overflow-hidden rounded-2xl border border-line bg-surface">
-                {topics.length ? (
-                  <nav aria-labelledby="guide-topics-heading" className="px-5 py-5 sm:px-6">
+                {subcategories.length ? (
+                  <nav aria-labelledby="guide-subcategories-heading" className="px-5 py-5 sm:px-6">
                     <h2
-                      id="guide-topics-heading"
+                      id="guide-subcategories-heading"
                       className="font-sans text-xs font-semibold tracking-[0.14em] text-muted uppercase"
                     >
-                      Related topics
+                      Related subcategories
                     </h2>
                     <ul className="mt-4 flex flex-wrap gap-2.5">
-                      {topics.map((topic) => (
-                        <li key={topic.id}>
-                          <Link href={topic.href} className="topic-chip">
-                            {topic.name}
+                      {subcategories.map((subcategory) => (
+                        <li key={subcategory.id}>
+                          <Link href={subcategory.href} className="subcategory-chip">
+                            {subcategory.name}
                           </Link>
                         </li>
                       ))}
@@ -198,7 +197,7 @@ export function GuideDocument({
                 <div
                   className={cn(
                     "flex flex-col gap-3 bg-canvas px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:gap-6 sm:px-6",
-                    topics.length > 0 && "border-t border-line",
+                    subcategories.length > 0 && "border-t border-line",
                   )}
                 >
                   <p className="text-sm leading-relaxed text-muted">

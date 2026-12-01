@@ -23,8 +23,6 @@ export type SitemapInput = {
   }>;
   /** Categories with at least one published guide (empty hubs are noindex). */
   categories: ReadonlyArray<{ slug: CategorySlug; updatedAt: Date }>;
-  /** Topics with at least one published guide. */
-  topics: ReadonlyArray<{ slug: string; updatedAt: Date }>;
   /** Subcategories with at least one published guide. */
   subcategories?: ReadonlyArray<{ category: CategorySlug; slug: string; updatedAt: Date }>;
 };
@@ -48,10 +46,6 @@ export function buildSitemap(input: SitemapInput): MetadataRoute.Sitemap {
     ...input.categories.map((category) => ({
       url: absoluteUrl(categoryPath(category.slug)),
       lastModified: category.updatedAt,
-    })),
-    ...input.topics.map((topic) => ({
-      url: absoluteUrl(`/topics/${topic.slug}`),
-      lastModified: topic.updatedAt,
     })),
     ...(input.subcategories ?? []).map((area) => ({
       url: absoluteUrl(subcategoryPath(area.category, area.slug)),

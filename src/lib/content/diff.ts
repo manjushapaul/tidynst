@@ -11,9 +11,8 @@ const FIELD_LABELS: Array<[keyof GuideContent, string]> = [
   ["slug", "Address"],
   ["excerpt", "Summary"],
   ["category", "Category"],
-  ["subcategoryId", "Topic"],
+  ["subcategoryId", "Subcategory detail"],
   ["subcategoryGroupId", "Subcategory"],
-  ["topicIds", "Topics"],
   ["products", "Products"],
   ["seoTitle", "SEO title"],
   ["seoDescription", "Meta description"],
@@ -74,7 +73,6 @@ export function diffLines(before: string, after: string): DiffOp[] {
 }
 
 function displayValue(content: GuideContent, field: keyof GuideContent): string {
-  if (field === "topicIds") return [...content.topicIds].sort().join("\n");
   if (field === "products") {
     return content.products
       .map((item) => `${item.productId}${item.note ? ` — ${item.note}` : ""}`)

@@ -8,7 +8,6 @@ import {
   products,
   subcategories,
   subcategoryGroups,
-  topics,
   type GuideFaq,
 } from "@/db/schema";
 import type { Db } from "@/db/types";
@@ -17,7 +16,8 @@ import { type ArticleImageStyle, resolveArticleImageStyle } from "@/lib/content/
 import type { BodyImageSizes, ImageSize } from "@/lib/content/body-images";
 import { type FeaturedImageStyle, resolveFeaturedImageStyle } from "@/lib/content/featured-image-style";
 import { bodyMediaIds } from "@/lib/content/publish-rules";
-import { titleMatchesTopic } from "@/lib/content/topic-match";
+import { titleMatchesSubcategory } from "@/lib/content/subcategory-match";
+import type { PublicSubcategory } from "@/server/subcategories";
 
 /**
  * Read-only queries for the public site. Every query joins guides to the revision referenced by
@@ -37,8 +37,6 @@ export type GuideSummary = {
   image: PublicImage | null;
 };
 
-export type PublicTopic = { id: string; slug: string; name: string; description: string };
-
 export type PublicProduct = {
   id: string;
   name: string;
@@ -57,8 +55,6 @@ export type PublishedGuide = GuideSummary & {
   closing: string;
   seoTitle: string | null;
   seoDescription: string | null;
-  topicIds: string[];
-  topics: PublicTopic[];
   products: PublicProduct[];
   faqs: GuideFaq[];
   articleImageStyle: ArticleImageStyle;
@@ -160,9 +156,8 @@ export type GuideFilter = {
   subcategoryId?: string;
   /** Every article filed under this category section. */
   subcategoryGroupId?: string;
-  /** Only articles not filed under one of their subcategory's topics. */
-  withoutTopic?: boolean;
-  topicId?: string;
+  /** Only articles not filed under a more specific subcategory. */
+  withoutSubcategory?: boolean;
   excludeSlug?: string;
 };
 
@@ -180,7 +175,7 @@ function filterConditions(filter: GuideFilter): SQL | undefined {
       )`,
     );
   }
-  if (filter.withoutTopic) {
+  if (filter.withoutSubcategory) {
     conditions.push(
       sql`not exists (
         select 1 from ${subcategories}
@@ -190,7 +185,6 @@ function filterConditions(filter: GuideFilter): SQL | undefined {
       )`,
     );
   }
-  if (filter.topicId) conditions.push(sql`${filter.topicId}::uuid = any(${guideRevisions.topicIds})`);
   if (filter.excludeSlug) conditions.push(ne(guideRevisions.slug, filter.excludeSlug));
   return and(...conditions);
 }
@@ -207,31 +201,6 @@ export async function listPublishedGuides(
   return rows.map(toSummary);
 }
 
-const TOPIC_GUIDES_MAX = 500;
-
-/**
- * Articles for a topic page: those filed under the topic, plus articles in the same subcategory
- * with no topic of their own whose title is about the topic.
- */
-export async function listTopicGuides(
-  db: Db,
-  topic: { id: string; name: string; groupId: string },
-): Promise<GuideSummary[]> {
-  const [filed, inSubcategory] = await Promise.all([
-    listPublishedGuides(db, { subcategoryId: topic.id, limit: TOPIC_GUIDES_MAX }),
-    listPublishedGuides(db, {
-      subcategoryGroupId: topic.groupId,
-      withoutTopic: true,
-      limit: TOPIC_GUIDES_MAX,
-    }),
-  ]);
-  const seen = new Set(filed.map((guide) => guide.slug));
-  const matched = inSubcategory.filter(
-    (guide) => !seen.has(guide.slug) && titleMatchesTopic(topic.name, guide.title),
-  );
-  return [...filed, ...matched].sort((a, b) => b.firstPublishedAt.getTime() - a.firstPublishedAt.getTime());
-}
-
 export async function countPublishedGuides(db: Db, filter: GuideFilter = {}): Promise<number> {
   const [row] = await db
     .select({ count: sql<number>`count(*)::int` })
@@ -239,6 +208,19 @@ export async function countPublishedGuides(db: Db, filter: GuideFilter = {}): Pr
     .innerJoin(guideRevisions, eq(guides.publishedRevisionId, guideRevisions.id))
     .where(filterConditions(filter));
   return row?.count ?? 0;
+}
+
+/** Guides assigned to a more specific area, including automatically matched titles. */
+export async function listSpecificSubcategoryGuides(
+  db: Db,
+  subcategory: PublicSubcategory,
+): Promise<GuideSummary[]> {
+  const guides = await listPublishedGuides(db, {
+    category: subcategory.category,
+    subcategoryGroupId: subcategory.groupId,
+    limit: 500,
+  });
+  return guides.filter((guide) => titleMatchesSubcategory(subcategory.name, guide.title));
 }
 
 /**
@@ -281,7 +263,6 @@ export async function getPublishedGuide(db: Db, slug: string): Promise<Published
       closing: guideRevisions.closing,
       seoTitle: guideRevisions.seoTitle,
       seoDescription: guideRevisions.seoDescription,
-      topicIds: guideRevisions.topicIds,
       productRefs: guideRevisions.products,
       faqs: guideRevisions.faqs,
       articleImageStyle: guideRevisions.articleImageStyle,
@@ -293,14 +274,6 @@ export async function getPublishedGuide(db: Db, slug: string): Promise<Published
     .where(eq(guideRevisions.slug, slug))
     .limit(1);
   if (!row) return null;
-
-  const topicRows = row.topicIds.length
-    ? await db
-        .select({ id: topics.id, slug: topics.slug, name: topics.name, description: topics.description })
-        .from(topics)
-        .where(inArray(topics.id, row.topicIds))
-        .orderBy(topics.name)
-    : [];
 
   const imageSizes = await bodyImageSizes(db, `${row.body}\n${row.closing}`);
 
@@ -333,8 +306,6 @@ export async function getPublishedGuide(db: Db, slug: string): Promise<Published
     closing: row.closing,
     seoTitle: row.seoTitle,
     seoDescription: row.seoDescription,
-    topicIds: row.topicIds,
-    topics: topicRows,
     products: orderedProducts,
     faqs: row.faqs,
     articleImageStyle: resolveArticleImageStyle(row.articleImageStyle),
@@ -343,13 +314,13 @@ export async function getPublishedGuide(db: Db, slug: string): Promise<Published
   };
 }
 
-export type ArticleTopic = { id: string; slug: string; name: string };
+export type ArticleSubcategory = { id: string; slug: string; name: string };
 
 /**
  * Subcategory buttons for an article: the same sections as its category page, in the same order.
- * They follow the published article's category, the way related guides do, rather than a separate topic list.
+ * They follow the published article's category, the way related guides do, rather than a separate tag list.
  */
-export async function articleTopics(db: Db, category: CategorySlug | null): Promise<ArticleTopic[]> {
+export async function articleSubcategories(db: Db, category: CategorySlug | null): Promise<ArticleSubcategory[]> {
   if (!category) return [];
   return db
     .select({
@@ -362,48 +333,18 @@ export async function articleTopics(db: Db, category: CategorySlug | null): Prom
     .orderBy(asc(subcategoryGroups.position), asc(subcategoryGroups.name));
 }
 
-/** Same-category guides first, then guides sharing a topic, newest first. */
+/** Related guides from the same category, newest first. */
 export async function relatedGuides(
   db: Db,
-  guide: { slug: string; category: CategorySlug | null; topicIds: readonly string[] },
+  guide: { slug: string; category: CategorySlug | null },
   limit = 3,
 ): Promise<GuideSummary[]> {
-  const sharesTopic = guide.topicIds.length
-    ? sql`${guideRevisions.topicIds} && ${sql.param(guide.topicIds)}::uuid[]`
-    : sql`false`;
   const sameCategory = guide.category ? sql`${guideRevisions.category} = ${guide.category}` : sql`false`;
   const rows = await publishedGuides(db)
-    .where(and(ne(guideRevisions.slug, guide.slug), sql`(${sameCategory} or ${sharesTopic})`))
+    .where(and(ne(guideRevisions.slug, guide.slug), sameCategory))
     .orderBy(...(guide.category ? [sql`(${sameCategory}) desc`] : []), desc(guides.firstPublishedAt))
     .limit(limit);
   return rows.map(toSummary);
-}
-
-export async function listTopics(db: Db): Promise<Array<PublicTopic & { guideCount: number }>> {
-  const rows = await db
-    .select({
-      id: topics.id,
-      slug: topics.slug,
-      name: topics.name,
-      description: topics.description,
-      guideCount: sql<number>`(
-        select count(*)::int from ${guides} g
-        join ${guideRevisions} r on r.id = g.published_revision_id
-        where "topics"."id" = any(r.topic_ids)
-      )`,
-    })
-    .from(topics)
-    .orderBy(topics.name);
-  return rows;
-}
-
-export async function getTopic(db: Db, slug: string): Promise<PublicTopic | null> {
-  const [row] = await db
-    .select({ id: topics.id, slug: topics.slug, name: topics.name, description: topics.description })
-    .from(topics)
-    .where(eq(topics.slug, slug))
-    .limit(1);
-  return row ?? null;
 }
 
 export const SEARCH_QUERY_MAX = 100;
@@ -430,7 +371,6 @@ export async function searchPublishedGuides(db: Db, query: string, limit = 20): 
 export type SitemapGuide = {
   slug: string;
   category: CategorySlug | null;
-  topicSlugs: string[];
   updatedAt: Date;
   /** Featured image first, then body images in reading order; listed in the image sitemap. */
   images: string[];
@@ -454,9 +394,6 @@ export async function listSitemapGuides(db: Db): Promise<SitemapGuide[]> {
     .select({
       slug: guideRevisions.slug,
       category: guideRevisions.category,
-      topicSlugs: sql<
-        string[]
-      >`coalesce((select array_agg(t.slug order by t.slug) from topics t where t.id = any(${guideRevisions.topicIds})), '{}')`,
       updatedAt: guides.publishedAt,
       imageId: mediaAssets.id,
       imageFilename: mediaAssets.filename,

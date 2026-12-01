@@ -17,7 +17,7 @@ import { guideContentHash } from "../../src/lib/content/content-hash";
 import type { GuideContent } from "../../src/lib/content/guide-schema";
 import { hashPassword } from "../../src/server/auth/password";
 
-const { guides, guideRevisions, mediaAssets, products, topics, users } = schema;
+const { guides, guideRevisions, mediaAssets, products, users } = schema;
 
 /** Minimal solid-colour PNG encoder, so QA has a real image without extra dependencies. */
 function solidPng(width: number, height: number, rgb: [number, number, number]): Buffer {
@@ -96,8 +96,6 @@ async function main() {
         { email: "qa-author@example.test", name: "QA Author", role: "author", passwordHash },
       ])
       .returning();
-    const topicRows = await db.select().from(topics);
-    const topicId = (slug: string) => topicRows.find((topic) => topic.slug === slug)!.id;
 
     const png = solidPng(1200, 750, [232, 236, 226]);
     const [image] = await db
@@ -132,13 +130,13 @@ async function main() {
       .returning();
 
     const items: Array<{ content: GuideContent; published: boolean; daysAgo: number }> = [
-      ["Spice storage for a compact kitchen", "kitchen", ["no-drill", "space-saving"], true, 1, true],
-      ["Cabinet order without renovation", "kitchen", ["budget"], true, 3, false],
-      ["Hooks and shelves for a wet bathroom", "bathroom", ["no-drill"], true, 5, false],
-      ["Saree storage in a steel almirah", "bedroom-wardrobe", ["space-saving"], true, 8, false],
-      ["Renter-friendly entryway", "renters", ["renter-friendly", "no-drill"], true, 12, false],
-      ["Unpublished draft that must stay hidden", "kitchen", [], false, 0, false],
-    ].map(([title, category, topicSlugs, published, daysAgo, withExtras]) => {
+      ["Spice storage for a compact kitchen", "kitchen", true, 1, true],
+      ["Cabinet order without renovation", "kitchen", true, 3, false],
+      ["Hooks and shelves for a wet bathroom", "bathroom", true, 5, false],
+      ["Saree storage in a steel almirah", "bedroom-wardrobe", true, 8, false],
+      ["Renter-friendly entryway", "renters", true, 12, false],
+      ["Unpublished draft that must stay hidden", "kitchen", false, 0, false],
+    ].map(([title, category, published, daysAgo, withExtras]) => {
       const slug = String(title)
         .toLowerCase()
         .replace(/[^a-z0-9]+/g, "-")
@@ -156,7 +154,6 @@ async function main() {
           category: category as GuideContent["category"],
           subcategoryId: null,
           subcategoryGroupId: null,
-          topicIds: (topicSlugs as string[]).map(topicId),
           products: withExtras ? [{ productId: product!.id, note: "Lorem ipsum dolor sit amet." }] : [],
           seoTitle: null,
           seoDescription: null,
@@ -204,11 +201,6 @@ async function main() {
               : {}),
           })
           .where(eq(guides.id, guide!.id));
-        if (c.topicIds.length) {
-          await tx.execute(
-            sql`insert into guide_topics (guide_id, topic_id) select ${guide!.id}, unnest(${sql.param(c.topicIds)}::uuid[])`,
-          );
-        }
         if (c.products.length) {
           await tx.execute(
             sql`insert into guide_products (guide_id, product_id, position, note) values (${guide!.id}, ${c.products[0]!.productId}, 0, ${c.products[0]!.note})`,

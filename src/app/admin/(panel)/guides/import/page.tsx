@@ -6,7 +6,7 @@ import { WordImport } from "@/components/admin/word-import";
 import { can } from "@/server/auth/permissions";
 import { requireSession } from "@/server/auth/request";
 
-export const metadata: Metadata = { title: "Import Word document" };
+export const metadata: Metadata = { title: "Import articles" };
 
 export default async function ImportWordPage() {
   const session = await requireSession();
@@ -18,8 +18,8 @@ export default async function ImportWordPage() {
       </Link>
       <div className="mt-4">
         <AdminPageHeader
-          title="Import Word document"
-          description="Add or update many articles at once from one Word document. An article whose title matches an existing article updates it as a new draft; the rest become new drafts. Nothing is published, and images added in the editor are kept."
+          title="Import articles"
+          description="Add or update many articles at once from a Word document or PDF. An article whose title matches an existing article updates it as a new draft; the rest become new drafts. Nothing is published, and images added in the editor are kept."
         />
       </div>
       <WordImport csrf={session.csrfToken} />

@@ -16,7 +16,6 @@ export function revalidatePublicContent(change?: { slug: string }): boolean {
     revalidatePath("/guides/[slug]", "page");
     revalidatePath("/categories/[slug]", "page");
     revalidatePath("/categories/[slug]/[article]", "page");
-    revalidatePath("/topics/[slug]", "page");
     revalidatePath("/search");
     revalidatePath("/sitemap.xml");
     return true;

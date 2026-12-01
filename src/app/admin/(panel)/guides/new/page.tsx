@@ -7,7 +7,7 @@ import { FEATURED_IMAGE_DEFAULTS } from "@/lib/content/featured-image-style";
 import { can } from "@/server/auth/permissions";
 import { requireSession } from "@/server/auth/request";
 import { getDb } from "@/server/db";
-import { listEditorProducts, listEditorTopics, listRecentMedia } from "@/server/guides/queries";
+import { listEditorProducts, listRecentMedia } from "@/server/guides/queries";
 import { getHomepageContent } from "@/server/homepage";
 import { listLinkTargets } from "@/server/link-targets";
 import { listSubcategoryChoices } from "@/server/subcategories";
@@ -23,7 +23,6 @@ const empty = {
   category: null,
   subcategoryId: null,
   subcategoryGroupId: null,
-  topicIds: [],
   products: [],
   seoTitle: null,
   seoDescription: null,
@@ -38,8 +37,7 @@ export default async function NewGuidePage() {
   const session = await requireSession();
   if (!can(session.user, "guide.create")) return <AccessDenied />;
   const db = getDb();
-  const [topics, products, media, homepage, subcategoryChoices] = await Promise.all([
-    listEditorTopics(db),
+  const [products, media, homepage, subcategoryChoices] = await Promise.all([
     listEditorProducts(db),
     listRecentMedia(db, null),
     getHomepageContent(db),
@@ -60,7 +58,6 @@ export default async function NewGuidePage() {
         initial={empty}
         version={1}
         everPublished={false}
-        topics={topics}
         products={products}
         media={media}
         canDeleteMedia={can(session.user, "media.delete")}

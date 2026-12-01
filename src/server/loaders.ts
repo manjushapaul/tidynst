@@ -5,7 +5,7 @@ import { cache } from "react";
 import { guidePath } from "@/content/categories";
 import { getDb } from "./db";
 import { getPublicHomepage, type PublicHomepage } from "./homepage";
-import { findRenamedGuide, getPublishedGuide, getTopic } from "./public-content";
+import { findRenamedGuide, getPublishedGuide } from "./public-content";
 import { subcategoryPreviewLines } from "./subcategories";
 
 /**
@@ -28,11 +28,6 @@ export async function redirectRenamedGuide(slug: string): Promise<void> {
   const current = await loadRenamedGuide(slug);
   if (current) permanentRedirect(guidePath(current));
 }
-
-export const loadTopic = cache(async (slug: string) => {
-  await connection();
-  return getTopic(getDb(), slug);
-});
 
 export async function publicDb() {
   await connection();

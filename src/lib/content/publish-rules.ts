@@ -17,8 +17,6 @@ export type PublishIssue = { field: keyof GuideContent; message: string };
 export type PublishContext = {
   /** Status of every product referenced by the guide, keyed by id. Missing means it no longer exists. */
   productStatus: ReadonlyMap<string, "draft" | "active" | "retired">;
-  /** Ids of topics that exist. */
-  knownTopicIds: ReadonlySet<string>;
   /** Whether the featured image asset exists. */
   featuredImageExists: boolean;
   /** Ids of library images that exist, checked against `/media/<id>/…` links in the body. Omit to skip. */
@@ -168,10 +166,6 @@ export function publishIssues(content: GuideContent, context: PublishContext): P
     if (bodyMediaIds(content.body).some((id) => !known.has(id))) {
       add("body", "An image linked in the body is no longer in the media library.");
     }
-  }
-
-  for (const topicId of content.topicIds) {
-    if (!context.knownTopicIds.has(topicId)) add("topicIds", "One of the selected topics no longer exists.");
   }
 
   for (const item of content.products) {

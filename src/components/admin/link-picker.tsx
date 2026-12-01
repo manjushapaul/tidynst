@@ -47,7 +47,7 @@ function Section({
 }
 
 /**
- * Chooses where a link points: a subcategory, topic, article or category on this site, or a web
+ * Chooses where a link points: a subcategory, article or category on this site, or a web
  * address. `selectedText` becomes the link text unless the editor types another.
  */
 export function LinkPicker({
@@ -79,11 +79,13 @@ export function LinkPicker({
   const subcategories = useMemo(() => {
     const choices: Choice[] = [];
     for (const group of targets.subcategories) {
-      const topics = group.topics.filter((topic) => matches(q, topic.name, group.name, group.categoryName));
-      if (!matches(q, group.name, group.categoryName) && !topics.length) continue;
+      const specificSubcategories = group.subcategories.filter((subcategory) =>
+        matches(q, subcategory.name, group.name, group.categoryName),
+      );
+      if (!matches(q, group.name, group.categoryName) && !specificSubcategories.length) continue;
       choices.push({ label: group.name, path: group.path, detail: group.categoryName });
-      for (const topic of topics)
-        choices.push({ label: topic.name, path: topic.path, detail: "Topic", indent: true });
+      for (const subcategory of specificSubcategories)
+        choices.push({ label: subcategory.name, path: subcategory.path, detail: "Subcategory", indent: true });
     }
     return choices;
   }, [q, targets.subcategories]);
@@ -170,7 +172,7 @@ export function LinkPicker({
               const first = subcategories[0] ?? articles[0] ?? categories[0];
               if (first) onInsert(first.path, text, first.label);
             }}
-            placeholder="Subcategory, topic or article"
+            placeholder="Category, subcategory or article"
             className={cn(inputClasses, "py-2 text-sm")}
           />
         </div>

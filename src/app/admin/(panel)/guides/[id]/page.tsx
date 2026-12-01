@@ -13,7 +13,6 @@ import { getDb } from "@/server/db";
 import {
   getEditableGuide,
   listEditorProducts,
-  listEditorTopics,
   listRecentMedia,
 } from "@/server/guides/queries";
 import { getHomepageContent } from "@/server/homepage";
@@ -32,8 +31,7 @@ export default async function EditGuidePage({ params }: Props) {
   if (!guide) notFound();
   const subcategoryGroupId =
     guide.content.subcategoryGroupId ?? (await groupIdForSubcategory(db, guide.content.subcategoryId));
-  const [topics, products, media, homepage, subcategoryChoices] = await Promise.all([
-    listEditorTopics(db),
+  const [products, media, homepage, subcategoryChoices] = await Promise.all([
     listEditorProducts(db),
     listRecentMedia(db, guide.content.featuredImageId, guide.id),
     getHomepageContent(db),
@@ -85,7 +83,6 @@ export default async function EditGuidePage({ params }: Props) {
         initial={{ ...guide.content, subcategoryGroupId }}
         version={guide.version}
         everPublished={guide.everPublished}
-        topics={topics}
         products={products}
         media={media}
         canDeleteMedia={can(session.user, "media.delete")}

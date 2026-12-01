@@ -209,22 +209,6 @@ export const contactReplies = pgTable(
 // Taxonomy and media
 // ---------------------------------------------------------------------------
 
-export const topics = pgTable(
-  "topics",
-  {
-    id: uuid("id").primaryKey().defaultRandom(),
-    slug: text("slug").notNull(),
-    name: text("name").notNull(),
-    description: text("description").notNull(),
-    createdAt: createdAt(),
-  },
-  (t) => [
-    uniqueIndex("topics_slug_key").on(t.slug),
-    check("topics_slug_format", sql`${t.slug} ~ ${sql.raw(`'${SLUG_PATTERN}'`)}`),
-    check("topics_name_length", sql`char_length(${t.name}) between 2 and 60`),
-  ],
-);
-
 /** One processed size stored beside the master (WebP variants for responsive delivery). */
 export type MediaVariantRecord = {
   label: string;
@@ -478,19 +462,6 @@ export const guides = pgTable(
   ],
 );
 
-export const guideTopics = pgTable(
-  "guide_topics",
-  {
-    guideId: uuid("guide_id")
-      .notNull()
-      .references(() => guides.id, { onDelete: "cascade" }),
-    topicId: uuid("topic_id")
-      .notNull()
-      .references(() => topics.id, { onDelete: "restrict" }),
-  },
-  (t) => [primaryKey({ columns: [t.guideId, t.topicId] }), index("guide_topics_topic_idx").on(t.topicId)],
-);
-
 export const guideProducts = pgTable(
   "guide_products",
   {
@@ -529,10 +500,6 @@ export const guideRevisions = pgTable(
     subcategoryGroupId: uuid("subcategory_group_id").references(() => subcategoryGroups.id, {
       onDelete: "restrict",
     }),
-    topicIds: uuid("topic_ids")
-      .array()
-      .notNull()
-      .default(sql`'{}'::uuid[]`),
     products: jsonb("products").$type<RevisionProductRef[]>().notNull().default([]),
     seoTitle: text("seo_title"),
     seoDescription: text("seo_description"),

@@ -64,9 +64,6 @@ function guideInput(formData: FormData): unknown {
     category: category || null,
     subcategoryId: field(formData, "subcategoryId") || null,
     subcategoryGroupId: field(formData, "subcategoryGroupId") || null,
-    topicIds: formData
-      .getAll("topicIds")
-      .filter((value): value is string => typeof value === "string" && value !== ""),
     products,
     seoTitle: field(formData, "seoTitle"),
     seoDescription: field(formData, "seoDescription"),

@@ -52,7 +52,7 @@ export type CollectionInput = {
   firstPosition?: number;
 };
 
-/** A category, subcategory or topic hub and the guides listed on this page of it. */
+/** A category or subcategory hub and the guides listed on this page of it. */
 export function collectionPageJsonLd(input: CollectionInput): JsonLd {
   const first = input.firstPosition ?? 1;
   return {

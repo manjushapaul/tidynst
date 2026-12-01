@@ -111,7 +111,7 @@ export async function updateSubcategoryAction(
       name: field(formData, "name"),
     });
     refreshAdmin();
-    return { ok: true, message: "Topic saved. Its address stays the same." };
+    return { ok: true, message: "Subcategory saved. Its address stays the same." };
   } catch (error) {
     return actionError(error);
   }

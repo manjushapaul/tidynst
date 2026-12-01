@@ -5,12 +5,10 @@ import {
   guideReviews,
   guideRevisions,
   guides,
-  guideTopics,
   homepageSettings,
   mediaAssets,
   products,
   subcategoryGroups,
-  topics,
   users,
   type GuideFaq,
   type RevisionProductRef,
@@ -33,7 +31,6 @@ import {
   mediaPath,
   type PublicImage,
   type PublicProduct,
-  type PublicTopic,
 } from "@/server/public-content";
 import { can, canEditGuide, type Actor } from "@/server/auth/permissions";
 
@@ -206,16 +203,12 @@ export async function listGuides(db: Db, actor: Actor, query: GuideListQuery): P
 }
 
 async function loadAssociations(db: Db, guideId: string) {
-  const [topicRows, productRows] = await Promise.all([
-    db.select({ topicId: guideTopics.topicId }).from(guideTopics).where(eq(guideTopics.guideId, guideId)),
-    db
-      .select({ productId: guideProducts.productId, note: guideProducts.note })
-      .from(guideProducts)
-      .where(eq(guideProducts.guideId, guideId))
-      .orderBy(asc(guideProducts.position)),
-  ]);
+  const productRows = await db
+    .select({ productId: guideProducts.productId, note: guideProducts.note })
+    .from(guideProducts)
+    .where(eq(guideProducts.guideId, guideId))
+    .orderBy(asc(guideProducts.position));
   return {
-    topicIds: topicRows.map((row) => row.topicId),
     products: productRows.map((row) => ({ productId: row.productId, note: row.note })),
   };
 }
@@ -238,7 +231,7 @@ export function contentFromParts(
     faqs: GuideFaq[];
     articleImageStyle: Partial<ArticleImageStyle>;
   },
-  associations: { topicIds: string[]; products: RevisionProductRef[] },
+  associations: { products: RevisionProductRef[] },
 ): GuideContent {
   return {
     title: row.title,
@@ -249,7 +242,6 @@ export function contentFromParts(
     category: row.category,
     subcategoryId: row.subcategoryId,
     subcategoryGroupId: row.subcategoryGroupId,
-    topicIds: associations.topicIds,
     products: associations.products,
     seoTitle: row.seoTitle,
     seoDescription: row.seoDescription,
@@ -421,7 +413,6 @@ export async function getRevisionComparison(db: Db, actor: Actor, guideId: strin
     category: revision.category,
     subcategoryId: revision.subcategoryId,
     subcategoryGroupId: revision.subcategoryGroupId,
-    topicIds: revision.topicIds,
     products: revision.products,
     seoTitle: revision.seoTitle,
     seoDescription: revision.seoDescription,
@@ -466,8 +457,6 @@ export type DraftPreview = {
   subcategoryGroupId: string | null;
   seoTitle: string | null;
   seoDescription: string | null;
-  topicIds: string[];
-  topics: PublicTopic[];
   products: PublicProduct[];
   faqs: GuideFaq[];
   articleImageStyle: ArticleImageStyle;
@@ -484,13 +473,6 @@ export async function getDraftPreview(db: Db, actor: Actor, guideId: string): Pr
   const guide = await visibleGuide(db, actor, guideId);
   if (!guide) return null;
   const associations = await loadAssociations(db, guide.id);
-  const topicRows = associations.topicIds.length
-    ? await db
-        .select({ id: topics.id, slug: topics.slug, name: topics.name, description: topics.description })
-        .from(topics)
-        .where(inArray(topics.id, associations.topicIds))
-        .orderBy(asc(topics.name))
-    : [];
   const productIds = associations.products.map((item) => item.productId);
   const productRows = productIds.length
     ? await db
@@ -544,8 +526,6 @@ export async function getDraftPreview(db: Db, actor: Actor, guideId: string): Pr
     subcategoryGroupId: guide.subcategoryGroupId,
     seoTitle: guide.seoTitle,
     seoDescription: guide.seoDescription,
-    topicIds: associations.topicIds,
-    topics: topicRows,
     products: orderedProducts,
     faqs: guide.faqs,
     articleImageStyle: resolveArticleImageStyle(guide.articleImageStyle),
@@ -556,13 +536,6 @@ export async function getDraftPreview(db: Db, actor: Actor, guideId: string): Pr
     image,
     bodyImageSizes: await bodyImageSizes(db, `${guide.body}\n${guide.closing}`),
   };
-}
-
-export async function listEditorTopics(db: Db) {
-  return db
-    .select({ id: topics.id, name: topics.name, slug: topics.slug })
-    .from(topics)
-    .orderBy(asc(topics.name));
 }
 
 export async function listEditorProducts(db: Db) {

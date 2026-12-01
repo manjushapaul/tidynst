@@ -9,7 +9,6 @@ export type Permission =
   | "guide.publish"
   | "guide.delete"
   | "product.manage"
-  | "topic.manage"
   | "media.upload"
   | "media.delete"
   | "user.manage"
@@ -28,7 +27,6 @@ const ROLE_PERMISSIONS: Record<Role, ReadonlySet<Permission>> = {
     "guide.publish",
     "guide.delete",
     "product.manage",
-    "topic.manage",
     "media.upload",
     "media.delete",
     "user.manage",
@@ -46,7 +44,6 @@ const ROLE_PERMISSIONS: Record<Role, ReadonlySet<Permission>> = {
     "guide.publish",
     "guide.delete",
     "product.manage",
-    "topic.manage",
     "media.upload",
     "media.delete",
     "audit.view",

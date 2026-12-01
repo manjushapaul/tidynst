@@ -4,12 +4,10 @@ import {
   guideProducts,
   guideRevisions,
   guides,
-  guideTopics,
   mediaAssets,
   products,
   subcategories,
   subcategoryGroups,
-  topics,
   type GuideFaq,
 } from "@/db/schema";
 import type { Db } from "@/db/types";
@@ -43,14 +41,6 @@ function parseContent(raw: unknown): GuideContent {
 }
 
 async function assertReferences(tx: Db, content: GuideContent): Promise<void> {
-  if (content.topicIds.length > 0) {
-    const rows = await tx.select({ id: topics.id }).from(topics).where(inArray(topics.id, content.topicIds));
-    if (rows.length !== content.topicIds.length) {
-      throw new GuideFormError("One of the selected topics does not exist.", {
-        topicIds: "Choose topics from the list.",
-      });
-    }
-  }
   if (content.products.length > 0) {
     const ids = content.products.map((item) => item.productId);
     const rows = await tx.select({ id: products.id }).from(products).where(inArray(products.id, ids));
@@ -83,8 +73,8 @@ async function assertReferences(tx: Db, content: GuideContent): Promise<void> {
       subcategory.category !== content.category ||
       (content.subcategoryGroupId && subcategory.groupId !== content.subcategoryGroupId)
     ) {
-      throw new GuideFormError("Choose a topic from this subcategory.", {
-        subcategoryId: "Choose a topic from this subcategory.",
+      throw new GuideFormError("Choose a specific subcategory from this subcategory.", {
+        subcategoryId: "Choose a subcategory from this category.",
       });
     }
   }
@@ -103,11 +93,7 @@ async function assertReferences(tx: Db, content: GuideContent): Promise<void> {
 }
 
 async function replaceAssociations(tx: Db, guideId: string, content: GuideContent): Promise<void> {
-  await tx.delete(guideTopics).where(eq(guideTopics.guideId, guideId));
   await tx.delete(guideProducts).where(eq(guideProducts.guideId, guideId));
-  if (content.topicIds.length > 0) {
-    await tx.insert(guideTopics).values(content.topicIds.map((topicId) => ({ guideId, topicId })));
-  }
   if (content.products.length > 0) {
     await tx.insert(guideProducts).values(
       content.products.map((item, position) => ({
@@ -182,7 +168,6 @@ async function insertRevision(
       guideId: input.guideId,
       revisionNumber: input.number,
       ...contentColumns(input.content),
-      topicIds: input.content.topicIds,
       products: input.content.products,
       contentHash: input.hash,
       reason: input.reason,
@@ -413,22 +398,15 @@ export async function restoreGuide(
     return await db.transaction(async (tx) => {
       const guide = await assertEditor(tx, actor, guideId);
       if (guide.version !== expectedVersion) {
-        const [currentTopics, currentProducts] = await Promise.all([
-          tx
-            .select({ topicId: guideTopics.topicId })
-            .from(guideTopics)
-            .where(eq(guideTopics.guideId, guide.id)),
-          tx
+        const currentProducts = await tx
             .select({ productId: guideProducts.productId, note: guideProducts.note })
             .from(guideProducts)
             .where(eq(guideProducts.guideId, guide.id))
-            .orderBy(guideProducts.position),
-        ]);
+            .orderBy(guideProducts.position);
         throw new SaveConflictError(
           guideId,
           parseContent({
             ...contentColumns(guide),
-            topicIds: currentTopics.map((row) => row.topicId),
             products: currentProducts,
             seoTitle: guide.seoTitle,
             seoDescription: guide.seoDescription,
@@ -455,7 +433,6 @@ export async function restoreGuide(
         category: revision.category,
         subcategoryId: revision.subcategoryId,
         subcategoryGroupId: revision.subcategoryGroupId,
-        topicIds: revision.topicIds,
         products: revision.products,
         seoTitle: revision.seoTitle,
         seoDescription: revision.seoDescription,

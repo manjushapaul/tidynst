@@ -12,7 +12,6 @@ export const GUIDE_LIMITS = {
   seoTitleMax: 70,
   seoDescriptionMax: 170,
   imageAltMax: 200,
-  topicsMax: 12,
   productsMax: 12,
   productNoteMax: 300,
   faqsMax: 20,
@@ -57,14 +56,10 @@ export const guideContentSchema = z
       .default("")
       .transform((value) => value.replace(/\r\n?/g, "\n").replace(/\s+$/, "")),
     category: z.enum(CATEGORY_SLUGS).nullable(),
-    /** The topic inside the subcategory. Without one, topic pages match the article by title. */
+    /** A specific subcategory nested under the category subcategory. */
     subcategoryId: z.uuid().nullable().default(null),
     /** The subcategory button this article is filed under. */
     subcategoryGroupId: z.uuid().nullable().default(null),
-    topicIds: z
-      .array(z.uuid())
-      .max(GUIDE_LIMITS.topicsMax, `Choose at most ${GUIDE_LIMITS.topicsMax} topics.`)
-      .refine((ids) => new Set(ids).size === ids.length, "Each topic can only be chosen once."),
     products: z
       .array(
         z.object({

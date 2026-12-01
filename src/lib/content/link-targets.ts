@@ -5,7 +5,7 @@ export type LinkTargets = {
     categoryName: string;
     name: string;
     path: string;
-    topics: { name: string; path: string }[];
+    subcategories: { name: string; path: string }[];
   }[];
   /** Published articles only, so a link never points at a page readers cannot open. */
   articles: { id: string; title: string; path: string; categoryName: string | null }[];

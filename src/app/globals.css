@@ -241,8 +241,8 @@
   animation-name: hero-wave-cover, hero-swell;
 }
 
-/* Topic navigation uses the same quiet, tactile pills as the rest of the site. */
-.topic-chip {
+/* Subcategory navigation uses the same quiet, tactile pills as the rest of the site. */
+.subcategory-chip {
   display: inline-flex;
   align-items: center;
   min-height: 2.375rem;
@@ -262,7 +262,7 @@
     box-shadow 300ms var(--ease-gentle);
 }
 
-.topic-chip:hover {
+.subcategory-chip:hover {
   transform: translateY(-1px);
   border-color: color-mix(in oklab, var(--color-oak) 40%, var(--color-line));
   background: var(--color-oak-pale);
@@ -270,25 +270,25 @@
   box-shadow: var(--shadow-card);
 }
 
-.topic-chip:focus-visible {
+.subcategory-chip:focus-visible {
   outline: 2px solid var(--color-oak);
   outline-offset: 3px;
 }
 
-.topic-chip[aria-current="page"] {
+.subcategory-chip[aria-current="page"] {
   border-color: var(--color-oak);
   background: var(--color-oak);
   color: var(--color-surface);
   box-shadow: 0 6px 16px -8px rgb(106 78 51 / 0.55);
 }
 
-.topic-chip[aria-current="page"]:hover {
+.subcategory-chip[aria-current="page"]:hover {
   background: var(--color-oak-deep);
   color: var(--color-surface);
 }
 
-.topic-chip::before,
-.topic-chip::after {
+.subcategory-chip::before,
+.subcategory-chip::after {
   content: none;
 }
 

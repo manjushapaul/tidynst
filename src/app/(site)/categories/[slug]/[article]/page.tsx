@@ -10,18 +10,18 @@ import { collectionPageJsonLd } from "@/lib/seo/structured-data";
 import { publicCategory } from "@/server/homepage";
 import { publicDb, loadPublishedGuide, loadPublicSite, redirectRenamedGuide } from "@/server/loaders";
 import {
-  articleTopics,
+  articleSubcategories,
   countPublishedGuides,
   type GuideSummary,
   listPublishedGuides,
-  listTopicGuides,
+  listSpecificSubcategoryGuides,
   relatedGuides,
 } from "@/server/public-content";
 import {
   getPublicGroup,
   getPublicSubcategory,
   guideSection,
-  listTopicsForGroup,
+  listSpecificSubcategoriesForGroup,
   type PublicGroup,
   type PublicSubcategory,
 } from "@/server/subcategories";
@@ -63,7 +63,7 @@ async function loadAddress(params: Props["params"]): Promise<Address | null> {
 
 type Listing = Exclude<Address, { kind: "guide" }>;
 
-/** One page of a subcategory or topic listing, and how many articles it has in all. */
+/** One page of a subcategory listing, and how many articles it has in all. */
 async function listingPage(
   db: Awaited<ReturnType<typeof publicDb>>,
   found: Listing,
@@ -71,7 +71,7 @@ async function listingPage(
 ): Promise<{ total: number; guides: GuideSummary[] }> {
   const offset = (page - 1) * PAGE_SIZE;
   if (found.kind === "subcategory") {
-    const all = await listTopicGuides(db, found.subcategory);
+    const all = await listSpecificSubcategoryGuides(db, found.subcategory);
     return { total: all.length, guides: all.slice(offset, offset + PAGE_SIZE) };
   }
   const filter = { subcategoryGroupId: found.group.id };
@@ -125,7 +125,7 @@ export default async function GuidePage({ params, searchParams }: Props) {
     const category = found.guide.category;
     const [related, areas, section] = await Promise.all([
       relatedGuides(db, found.guide),
-      category ? articleTopics(db, category) : Promise.resolve([]),
+      category ? articleSubcategories(db, category) : Promise.resolve([]),
       guideSection(db, found.guide),
     ]);
     return (
@@ -133,7 +133,7 @@ export default async function GuidePage({ params, searchParams }: Props) {
         guide={found.guide}
         related={related}
         section={section}
-        topics={
+        subcategories={
           category
             ? areas.map((area) => ({
                 id: area.id,
@@ -163,7 +163,7 @@ export default async function GuidePage({ params, searchParams }: Props) {
           name: found.subcategory.groupName,
           description: found.subcategory.groupDescription,
         };
-  const topics = await listTopicsForGroup(db, group.id, group.slug);
+  const subcategories = await listSpecificSubcategoriesForGroup(db, group.id, group.slug);
   const subject = found.kind === "group" ? found.group : found.subcategory;
   const categoryName = publicCategory(home, subject.category)?.name ?? subject.category;
   const fallback =
@@ -195,8 +195,8 @@ export default async function GuidePage({ params, searchParams }: Props) {
         categoryName={categoryName}
         category={subject.category}
         group={group}
-        topics={topics}
-        activeTopic={found.kind === "subcategory" ? found.subcategory : undefined}
+        subcategories={subcategories}
+        activeSubcategory={found.kind === "subcategory" ? found.subcategory : undefined}
         guides={guides}
         page={page}
         totalPages={totalPages}

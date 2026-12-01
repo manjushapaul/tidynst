@@ -7,7 +7,7 @@
  *   CMS FIELDS
  *   title: …            slug: …            excerpt: …
  *   seoTitle: …         seoDescription: …  category: kitchen
- *   subcategory: …      topics: [a, b]     products: [c]
+ *   subcategory: …      products: [c]
  *   submitForReview: false
  *   body:
  *   …Markdown…
@@ -29,7 +29,6 @@ export type ParsedArticle = {
   seoDescription: string | null;
   category: string | null;
   subcategory: string | null;
-  topics: string[];
   products: { slug: string; note: string | null }[];
   submitForReview: boolean;
   body: string;
@@ -54,7 +53,6 @@ const LINE_FIELDS = {
   seodescription: "seoDescription",
   category: "category",
   subcategory: "subcategory",
-  topics: "topics",
   products: "products",
   submitforreview: "submitForReview",
 } as const;
@@ -95,7 +93,6 @@ function parseArticle(number: number, lines: readonly string[]): ParsedArticle {
     seoDescription: null,
     category: null,
     subcategory: null,
-    topics: [],
     products: [],
     submitForReview: false,
     body: "",
@@ -165,9 +162,6 @@ function parseArticle(number: number, lines: readonly string[]): ParsedArticle {
       case "category":
       case "subcategory":
         article[name] = value || null;
-        break;
-      case "topics":
-        article.topics = listValue(value);
         break;
       case "products":
         article.products = listValue(value).map((slug) => ({ slug, note: null }));

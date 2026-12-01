@@ -7,7 +7,7 @@ import {
 } from "@/server/automation";
 import { getDb } from "@/server/db";
 
-/** The category, subcategory, topic and product names the guide endpoint accepts. */
+/** The category, subcategory and product names the guide endpoint accepts. */
 export async function GET(request: Request) {
   try {
     const db = getDb();

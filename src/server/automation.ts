@@ -1,7 +1,7 @@
 import "server-only";
 import { asc, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
-import { guides, products, subcategories, subcategoryGroups, topics, users } from "@/db/schema";
+import { guides, products, subcategories, subcategoryGroups, users } from "@/db/schema";
 import type { Db } from "@/db/types";
 import { CATEGORY_SLUGS, categories, isCategorySlug, type CategorySlug } from "@/content/categories";
 import { slugify } from "@/lib/content/slug";
@@ -115,7 +115,6 @@ export const automationGuideSchema = z
     closing: z.string().default(""),
     category: z.string().nullable().optional(),
     subcategory: z.string().nullable().optional(),
-    topics: z.array(z.string()).default([]),
     products: z.array(z.object({ slug: z.string(), note: optionalText }).strict()).default([]),
     seoTitle: optionalText,
     seoDescription: optionalText,
@@ -138,7 +137,6 @@ function zodFieldErrors(error: z.ZodError): Record<string, string> {
 export type CatalogNames = {
   category?: string | null;
   subcategory?: string | null;
-  topics: readonly string[];
   products: readonly { slug: string; note?: string | null }[];
 };
 
@@ -154,9 +152,7 @@ async function findCategory(db: Db, value: string): Promise<CategorySlug | null>
 }
 
 /**
- * A subcategory by its address or its name. Renamed subcategories keep their first address, so
- * "Storage and Shelves" may live at shelves-and-corner-storage. A topic inside a subcategory is
- * accepted too and files the article under that topic.
+ * A subcategory by its address or name. Specific subcategories nested beneath it are accepted too.
  */
 async function findSubcategory(
   db: Db,
@@ -182,16 +178,16 @@ async function findSubcategory(
   const matches = (row: { slug: string; name: string }) => row.slug === key || slugify(row.name) === key;
   const group = groups.find(matches);
   if (group) return { subcategoryGroupId: group.id, subcategoryId: null };
-  const topic = items.find(matches);
-  if (!topic) return null;
-  const parent = groups.find((item) => item.id === topic.groupId);
+  const specificSubcategory = items.find(matches);
+  if (!specificSubcategory) return null;
+  const parent = groups.find((item) => item.id === specificSubcategory.groupId);
   return {
-    subcategoryGroupId: topic.groupId,
-    subcategoryId: parent && parent.slug === topic.slug ? null : topic.id,
+    subcategoryGroupId: specificSubcategory.groupId,
+    subcategoryId: parent && parent.slug === specificSubcategory.slug ? null : specificSubcategory.id,
   };
 }
 
-/** Turns category, subcategory, topic and product names into ids, reporting every unknown name. */
+/** Turns category, subcategory and product names into ids, reporting every unknown name. */
 export async function resolveCatalogNames(db: Db, input: CatalogNames) {
   const errors: Record<string, string> = {};
   const categoryInput = input.category?.trim() || null;
@@ -216,22 +212,11 @@ export async function resolveCatalogNames(db: Db, input: CatalogNames) {
           .where(eq(subcategoryGroups.category, category))
           .orderBy(asc(subcategoryGroups.position));
         errors.subcategory = `Unknown subcategory "${subcategory}" in ${category}.${
-          names.length ? ` Use one of: ${names.map((row) => row.name).join(", ")}, or one of their topics.` : ""
+          names.length ? ` Use one of: ${names.map((row) => row.name).join(", ")}.` : ""
         }`;
       }
     }
   }
-
-  const topicSlugs = [...new Set(input.topics.map((slug) => slug.trim()).filter(Boolean))];
-  const topicRows = topicSlugs.length
-    ? await db
-        .select({ id: topics.id, slug: topics.slug })
-        .from(topics)
-        .where(inArray(topics.slug, topicSlugs))
-    : [];
-  const topicIdBySlug = new Map(topicRows.map((row) => [row.slug, row.id]));
-  const unknownTopics = topicSlugs.filter((slug) => !topicIdBySlug.has(slug));
-  if (unknownTopics.length) errors.topics = `Unknown topics: ${unknownTopics.join(", ")}.`;
 
   const productSlugs = input.products.map((item) => item.slug.trim());
   const productRows = productSlugs.length
@@ -249,7 +234,6 @@ export async function resolveCatalogNames(db: Db, input: CatalogNames) {
     category,
     subcategoryGroupId,
     subcategoryId,
-    topicIds: topicSlugs.map((slug) => topicIdBySlug.get(slug)!),
     products: input.products.map((item) => ({
       productId: productIdBySlug.get(item.slug.trim())!,
       note: item.note ?? null,
@@ -292,7 +276,6 @@ export async function createGuideFromAutomation(
       category: names.category,
       subcategoryId: names.subcategoryId,
       subcategoryGroupId: names.subcategoryGroupId,
-      topicIds: names.topicIds,
       products: names.products,
       seoTitle: input.seoTitle ?? null,
       seoDescription: input.seoDescription ?? null,
@@ -349,7 +332,7 @@ export async function createGuideFromAutomation(
 
 /** Every name the guide endpoint accepts, so a workflow can map its data to them. */
 export async function automationCatalog(db: Db) {
-  const [groupRows, topicRows, productRows] = await Promise.all([
+  const [groupRows, productRows] = await Promise.all([
     db
       .select({
         category: subcategoryGroups.category,
@@ -358,7 +341,6 @@ export async function automationCatalog(db: Db) {
       })
       .from(subcategoryGroups)
       .orderBy(asc(subcategoryGroups.category), asc(subcategoryGroups.position)),
-    db.select({ slug: topics.slug, name: topics.name }).from(topics).orderBy(asc(topics.name)),
     db
       .select({ slug: products.slug, name: products.name, status: products.status })
       .from(products)
@@ -371,7 +353,6 @@ export async function automationCatalog(db: Db) {
         .filter((row) => row.category === slug)
         .map((row) => ({ slug: row.slug, name: row.name })),
     })),
-    topics: topicRows,
     products: productRows,
   };
 }

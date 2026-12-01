@@ -8,7 +8,6 @@ import { GuideFormError, SaveConflictError } from "./guides/errors";
 import { ProductFormError } from "./products";
 import { HomepageFormError } from "./homepage";
 import { SubcategoryFormError } from "./subcategories";
-import { TopicFormError } from "./topics";
 import { UserInputError } from "./users";
 
 export type ActionState = {
@@ -32,7 +31,6 @@ export function actionError(error: unknown): ActionState {
   }
   if (
     error instanceof ProductFormError ||
-    error instanceof TopicFormError ||
     error instanceof HomepageFormError ||
     error instanceof SubcategoryFormError ||
     error instanceof ContactReplyError

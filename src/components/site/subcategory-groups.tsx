@@ -1,5 +1,6 @@
 import { subcategoryPath, type CategorySlug } from "@/content/categories";
 import type { PublicSubcategoryGroup } from "@/server/subcategories";
+import { SubcategoryGroupIcon } from "@/components/site/subcategory-group-icon";
 import Link from "next/link";
 
 const CARD_TINTS = [
@@ -29,14 +30,7 @@ export function SubcategoryGroups({
               className={`group flex min-h-[76px] items-center gap-3 rounded-xl px-3 shadow-(--shadow-card) transition-[background-color,box-shadow,transform] duration-300 ease-(--ease-gentle) hover:-translate-y-0.5 hover:shadow-(--shadow-card-hover) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-oak ${CARD_TINTS[index % CARD_TINTS.length]}`}
             >
               <span className="flex size-20 shrink-0 items-center justify-center overflow-hidden rounded-xl">
-                {group.iconSrc ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={group.iconSrc} alt="" className="size-[75px] object-contain" />
-                ) : (
-                  <span aria-hidden="true" className="font-serif text-xl text-oak-deep">
-                    {group.name.slice(0, 1)}
-                  </span>
-                )}
+                <SubcategoryGroupIcon src={group.iconSrc} name={group.name} />
               </span>
               <span className="min-w-0 text-sm font-medium leading-snug text-ink group-hover:text-oak-deep">
                 {group.name}

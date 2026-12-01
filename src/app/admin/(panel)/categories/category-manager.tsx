@@ -55,15 +55,15 @@ function SavedForm({
   );
 }
 
-function topicsOf(group: AdminSubcategoryGroup) {
+function specificSubcategoriesOf(group: AdminSubcategoryGroup) {
   return group.subcategories.filter((item) => item.slug !== group.slug);
 }
 
 const cardClasses = "rounded-2xl border border-line bg-surface p-5";
 const cardHeadingClasses = "font-sans text-sm font-semibold tracking-normal";
 
-/** One topic on a single line: its name with Save, and Delete beside it. */
-function TopicRow({
+/** One specific subcategory on a single line: its name with Save, and Delete beside it. */
+function SpecificSubcategoryRow({
   csrf,
   category,
   item,
@@ -84,7 +84,7 @@ function TopicRow({
           <>
             <input type="hidden" name="id" value={item.id} />
             <label htmlFor={id} className="sr-only">
-              Topic
+              Specific subcategory
             </label>
             <input
               id={id}
@@ -115,7 +115,7 @@ function TopicRow({
         action={deleteSubcategoryAction}
         csrf={csrf}
         hidden={{ id: item.id }}
-        label="Delete topic"
+        label="Delete specific subcategory"
         pendingLabel="Deleting…"
         variant="ghost"
         className="sm:pt-1"
@@ -134,14 +134,14 @@ function SubcategoryCard({
   category: CategorySlug;
   group: AdminSubcategoryGroup;
 }) {
-  const topics = topicsOf(group);
+  const specificSubcategories = specificSubcategoriesOf(group);
   return (
     <details className="group rounded-2xl border border-line bg-surface transition-shadow open:shadow-(--shadow-card)">
       <summary className="flex cursor-pointer list-none items-center justify-between gap-4 rounded-2xl px-5 py-4 hover:bg-canvas/60 [&::-webkit-details-marker]:hidden">
         <span className="min-w-0">
           <span className="block font-medium text-ink">{group.name}</span>
           <span className="mt-0.5 block truncate text-xs text-muted">
-            {topics.length} {topics.length === 1 ? "topic" : "topics"} ·{" "}
+            {specificSubcategories.length} {specificSubcategories.length === 1 ? "specific subcategory" : "specific subcategories"} ·{" "}
             {subcategoryPath(category, group.slug)}
           </span>
         </span>
@@ -215,17 +215,17 @@ function SubcategoryCard({
 
         <div className="rounded-xl bg-sand/50 p-4">
           <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-            <h4 className={cardHeadingClasses}>Topics ({topics.length})</h4>
-            <p className="text-xs text-muted">Shown as labels on this subcategory’s public page.</p>
+            <h4 className={cardHeadingClasses}>Specific subcategories ({specificSubcategories.length})</h4>
+            <p className="text-xs text-muted">Shown on this subcategory’s public page.</p>
           </div>
-          {topics.length ? (
+          {specificSubcategories.length ? (
             <ul className="mt-3 grid gap-2">
-              {topics.map((item) => (
-                <TopicRow key={`${item.id}:${item.name}`} csrf={csrf} category={category} item={item} />
+              {specificSubcategories.map((item) => (
+                <SpecificSubcategoryRow key={`${item.id}:${item.name}`} csrf={csrf} category={category} item={item} />
               ))}
             </ul>
           ) : (
-            <p className="mt-3 text-sm text-muted">No topics yet.</p>
+            <p className="mt-3 text-sm text-muted">No specific subcategories yet.</p>
           )}
           <SavedForm
             action={createSubcategoryAction}
@@ -237,7 +237,7 @@ function SubcategoryCard({
               <>
                 <input type="hidden" name="groupId" value={group.id} />
                 <Field
-                  label="Add a topic"
+                  label="Add a specific subcategory"
                   error={state?.fieldErrors?.name}
                   hint="The address is taken from the name and does not change if you rename it later."
                 >
@@ -254,7 +254,7 @@ function SubcategoryCard({
                   )}
                 </Field>
                 <SubmitButton size="sm" ripple pendingLabel="Adding…" className="sm:mt-[1.9rem]">
-                  Add topic
+                  Add subcategory
                 </SubmitButton>
               </>
             )}
@@ -395,7 +395,7 @@ function CategoryPanel({ csrf, section }: { csrf: string; section: Section }) {
             Subcategories ({section.groups.length})
           </h3>
           {section.groups.length ? (
-            <p className="text-xs text-muted">Open one to edit its name, description and topics.</p>
+            <p className="text-xs text-muted">Open one to edit its name, description and specific subcategories.</p>
           ) : null}
         </div>
         {section.groups.length === 0 ? (

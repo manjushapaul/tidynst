@@ -7,23 +7,25 @@ import { UserInputError } from "@/server/users";
 import {
   applyWordImport,
   planWordImport,
-  readWordArticles,
-  WORD_IMPORT_MAX_BYTES,
+  readArticleDocument,
+  ARTICLE_IMPORT_MAX_BYTES,
 } from "@/server/word-import";
+
+export const runtime = "nodejs";
 
 function json(status: number, body: Record<string, unknown>) {
   return Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
 }
 
-const TOO_LARGE = `Word documents must be ${WORD_IMPORT_MAX_BYTES / 1024 / 1024} MB or smaller.`;
+const TOO_LARGE = `Documents must be ${ARTICLE_IMPORT_MAX_BYTES / 1024 / 1024} MB or smaller.`;
 
 /**
- * Previews or runs a Word import. A route rather than a Server Action so a document with pictures
+ * Previews or runs a Word/PDF import. A route rather than a Server Action so a document with pictures
  * is not held to the 1 MB Server Action body limit.
  */
 export async function POST(request: Request) {
   const declared = Number(request.headers.get("content-length"));
-  if (Number.isFinite(declared) && declared > WORD_IMPORT_MAX_BYTES + 64 * 1024) {
+  if (Number.isFinite(declared) && declared > ARTICLE_IMPORT_MAX_BYTES + 64 * 1024) {
     return json(413, { ok: false, message: TOO_LARGE });
   }
 
@@ -51,14 +53,14 @@ export async function POST(request: Request) {
   }
   const file = form.get("file");
   if (!(file instanceof File) || file.size === 0)
-    return json(400, { ok: false, message: "Choose a Word document." });
-  if (file.size > WORD_IMPORT_MAX_BYTES) return json(413, { ok: false, message: TOO_LARGE });
+    return json(400, { ok: false, message: "Choose a Word (.docx) or PDF (.pdf) document." });
+  if (file.size > ARTICLE_IMPORT_MAX_BYTES) return json(413, { ok: false, message: TOO_LARGE });
   const apply = form.get("mode") === "apply";
   const options = { submitForReview: form.get("submitForReview") === "on" };
 
   try {
     const db = getDb();
-    const batch = readWordArticles(new Uint8Array(await file.arrayBuffer()));
+    const batch = await readArticleDocument(new Uint8Array(await file.arrayBuffer()), file.name);
     if (!apply) {
       return json(200, {
         ok: true,
@@ -74,7 +76,7 @@ export async function POST(request: Request) {
     return json(200, { ok: true, problems: batch.problems, results });
   } catch (error) {
     if (error instanceof UserInputError) return json(400, { ok: false, message: error.message });
-    console.error("Word import failed:", error instanceof Error ? error.message : error);
+    console.error("Article import failed:", error instanceof Error ? error.message : error);
     return json(500, { ok: false, message: "Something went wrong. Please try again." });
   }
 }

@@ -36,7 +36,6 @@ export default async function AdminPanelLayout({ children }: { children: React.R
     ...(can(user, "message.manage")
       ? [{ href: "/admin/messages", label: "Messages", count: unreadMessages }]
       : []),
-    ...(can(user, "topic.manage") ? [{ href: "/admin/topics", label: "Topics" }] : []),
     ...(can(user, "product.manage") ? [{ href: "/admin/products", label: "Products" }] : []),
     ...(can(user, "media.upload") ? [{ href: "/admin/media", label: "Media" }] : []),
     ...(can(user, "audit.view") ? [{ href: "/admin/audit", label: "Audit Log" }] : []),

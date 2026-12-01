@@ -1,9 +1,9 @@
 const FILLER = new Set(["and", "the", "for", "of", "in", "a", "an", "to", "with", "your"]);
 
 /**
- * Words that appear in titles across the site and say nothing about a topic ("Kitchen Drawers"
+ * Words that appear in titles across the site and say nothing about a subcategory ("Kitchen Drawers"
  * is about drawers; "… Ideas for Small Indian Kitchens" ends almost every kitchen title;
- * "Spice Storage" and "Grain Storage" are different topics).
+ * "Spice Storage" and "Grain Storage" are different subcategorys).
  */
 const GENERIC = new Set([
   "idea",
@@ -53,13 +53,13 @@ function words(text: string): string[] {
 }
 
 /**
- * Whether an article title is about a topic. Callers only compare articles and topics within one
- * subcategory, so one distinctive word of the topic in the title is enough: "Plates & Cutlery
+ * Whether an article title is about a subcategory. Callers only compare articles and subcategorys within one
+ * subcategory, so one distinctive word of the subcategory in the title is enough: "Plates & Cutlery
  * Ideas" belongs under both "Plates, Bowls and Servingware" and "Kitchen Drawers and Cutlery".
- * A topic made only of generic words ("Living Room") must match all of them.
+ * A subcategory made only of generic words ("Living Room") must match all of them.
  */
-export function titleMatchesTopic(topicName: string, title: string): boolean {
-  const all = words(topicName);
+export function titleMatchesSubcategory(subcategoryName: string, title: string): boolean {
+  const all = words(subcategoryName);
   if (all.length === 0) return false;
   const distinctive = all.filter((word) => !GENERIC.has(word));
   const inTitle = new Set(words(title));

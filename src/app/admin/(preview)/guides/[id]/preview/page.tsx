@@ -8,7 +8,7 @@ import { requireSession } from "@/server/auth/request";
 import { getDb } from "@/server/db";
 import { getDraftPreview } from "@/server/guides/queries";
 import { loadPublicSite } from "@/server/loaders";
-import { articleTopics, relatedGuides } from "@/server/public-content";
+import { articleSubcategories, relatedGuides } from "@/server/public-content";
 import { guideSection } from "@/server/subcategories";
 
 export const dynamic = "force-dynamic";
@@ -30,7 +30,7 @@ export default async function DraftPreviewPage({ params }: Props) {
   const category = guide.category;
   const [related, areas, home, section] = await Promise.all([
     relatedGuides(db, guide),
-    category ? articleTopics(db, category) : Promise.resolve([]),
+    category ? articleSubcategories(db, category) : Promise.resolve([]),
     loadPublicSite(),
     guideSection(db, guide),
   ]);
@@ -40,7 +40,7 @@ export default async function DraftPreviewPage({ params }: Props) {
       guide={guide}
       related={related}
       section={section}
-      topics={
+      subcategories={
         category
           ? areas.map((area) => ({
               id: area.id,

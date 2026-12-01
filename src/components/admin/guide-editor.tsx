@@ -34,7 +34,6 @@ type EditorState = {
 } | null;
 
 type ProductChoice = { id: string; name: string; status: "draft" | "active" | "retired" };
-type TopicChoice = { id: string; name: string };
 type ProductRow = { productId: string; note: string };
 
 function snapshot(input: {
@@ -46,7 +45,6 @@ function snapshot(input: {
   category: string;
   subcategoryGroupId: string;
   subcategoryId: string;
-  topicIds: string[];
   products: ProductRow[];
   seoTitle: string;
   seoDescription: string;
@@ -67,7 +65,6 @@ export function GuideEditor({
   initial,
   version: initialVersion,
   everPublished,
-  topics,
   products,
   media,
   canDeleteMedia,
@@ -82,18 +79,17 @@ export function GuideEditor({
   initial: GuideContent;
   version: number;
   everPublished: boolean;
-  topics: TopicChoice[];
   products: ProductChoice[];
   media: PickerAsset[];
   canDeleteMedia: boolean;
   /** Public category names. Addresses stay on the built-in slugs. */
   categoryChoices?: ReadonlyArray<{ slug: string; name: string }>;
-  /** Subcategories an article can be filed under, with their topics. Filtered by the chosen category. */
+  /** Subcategories an article can be filed under, filtered by the chosen category. */
   subcategoryChoices?: ReadonlyArray<{
     id: string;
     category: string;
     name: string;
-    topics: ReadonlyArray<{ id: string; name: string }>;
+    items: ReadonlyArray<{ id: string; name: string }>;
   }>;
   /** Pages the editor's Link button offers. */
   linkTargets?: LinkTargets;
@@ -109,7 +105,6 @@ export function GuideEditor({
   const [category, setCategory] = useState(initial.category ?? "");
   const [subcategoryGroupId, setSubcategoryGroupId] = useState(initial.subcategoryGroupId ?? "");
   const [subcategoryId, setSubcategoryId] = useState(initial.subcategoryId ?? "");
-  const [topicIds, setTopicIds] = useState(initial.topicIds);
   const [productRows, setProductRows] = useState<ProductRow[]>(
     initial.products.map((item) => ({ productId: item.productId, note: item.note ?? "" })),
   );
@@ -126,7 +121,7 @@ export function GuideEditor({
   const insertRef = useRef<((snippet: string, options?: { block?: boolean }) => void) | null>(null);
   const categoryRef = useControlledSelect(category, state);
   const subcategoryRef = useControlledSelect(subcategoryGroupId, state);
-  const topicRef = useControlledSelect(subcategoryId, state);
+  const specificSubcategoryRef = useControlledSelect(subcategoryId, state);
   const productToAddRef = useControlledSelect(productToAdd, state);
 
   const current = {
@@ -138,7 +133,6 @@ export function GuideEditor({
     category,
     subcategoryGroupId,
     subcategoryId,
-    topicIds,
     products: productRows,
     seoTitle,
     seoDescription,
@@ -160,7 +154,6 @@ export function GuideEditor({
     setCategory(content.category ?? "");
     setSubcategoryGroupId(content.subcategoryGroupId ?? "");
     setSubcategoryId(content.subcategoryId ?? "");
-    setTopicIds(content.topicIds);
     setProductRows(content.products.map((item) => ({ productId: item.productId, note: item.note ?? "" })));
     setSeoTitle(content.seoTitle ?? "");
     setSeoDescription(content.seoDescription ?? "");
@@ -188,7 +181,6 @@ export function GuideEditor({
             category: state.draft.category ?? "",
             subcategoryGroupId: state.draft.subcategoryGroupId ?? "",
             subcategoryId: state.draft.subcategoryId ?? "",
-            topicIds: state.draft.topicIds,
             products: state.draft.products.map((item) => ({
               productId: item.productId,
               note: item.note ?? "",
@@ -229,7 +221,6 @@ export function GuideEditor({
     category: category || null,
     subcategoryId: subcategoryId || null,
     subcategoryGroupId: subcategoryGroupId || null,
-    topicIds,
     products: productRows.map((row) => ({ productId: row.productId, note: row.note })),
     seoTitle,
     seoDescription,
@@ -239,11 +230,10 @@ export function GuideEditor({
     faqs: current.faqs,
     articleImageStyle,
   };
-  const topicChoices = subcategoryChoices.find((item) => item.id === subcategoryGroupId)?.topics ?? [];
+  const specificSubcategoryChoices = subcategoryChoices.find((item) => item.id === subcategoryGroupId)?.items ?? [];
   const parsed = guideContentSchema.safeParse(draftInput);
   const context: PublishContext = {
     productStatus: new Map(products.map((product) => [product.id, product.status])),
-    knownTopicIds: new Set(topics.map((topic) => topic.id)),
     featuredImageExists: featuredImageId ? library.some((asset) => asset.id === featuredImageId) : false,
   };
   const issues = parsed.success ? publishIssues(parsed.data, context) : [];
@@ -275,9 +265,6 @@ export function GuideEditor({
       <input type="hidden" name="articleImageStyle" value={JSON.stringify(articleImageStyle)} />
       <input type="hidden" name="featuredImageStyle" value={JSON.stringify(featuredImageStyle)} />
       <input type="hidden" name="featuredImageId" value={featuredImageId} />
-      {topicIds.map((topicId) => (
-        <input key={topicId} type="hidden" name="topicIds" value={topicId} />
-      ))}
       <FormMessage state={state} />
       {dirty ? (
         <p className="text-sm text-warning">
@@ -410,13 +397,13 @@ export function GuideEditor({
           )}
         </Field>
         <Field
-          label="Topic"
+          label="Specific subcategory"
           hint={
             !subcategoryGroupId
               ? "Choose a subcategory first."
-              : topicChoices.length
-                ? "The topic tab this article appears under. Left as automatic, it appears under every topic its title mentions."
-                : "This subcategory has no topics."
+              : specificSubcategoryChoices.length
+                ? "Choose a more specific subcategory, or leave it automatic."
+                : "This subcategory has no more specific areas."
           }
           error={errors.subcategoryId}
           className="sm:col-span-2"
@@ -424,20 +411,20 @@ export function GuideEditor({
           {(props) => (
             <select
               {...props}
-              ref={topicRef}
+              ref={specificSubcategoryRef}
               name="subcategoryId"
               value={subcategoryId}
-              disabled={!topicChoices.length && !subcategoryId}
+              disabled={!specificSubcategoryChoices.length && !subcategoryId}
               className={inputClasses}
               onChange={(event) => setSubcategoryId(event.target.value)}
             >
               <option value="">Automatic (match by title)</option>
-              {subcategoryId && !topicChoices.some((topic) => topic.id === subcategoryId) ? (
+              {subcategoryId && !specificSubcategoryChoices.some((item) => item.id === subcategoryId) ? (
                 <option value={subcategoryId}>Whole subcategory (earlier filing)</option>
               ) : null}
-              {topicChoices.map((topic) => (
-                <option key={topic.id} value={topic.id}>
-                  {topic.name}
+              {specificSubcategoryChoices.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.name}
                 </option>
               ))}
             </select>

@@ -7,7 +7,6 @@ import {
   guides,
   mediaAssets,
   products,
-  topics,
 } from "@/db/schema";
 import type { Db } from "@/db/types";
 import { resolveArticleImageStyle } from "@/lib/content/article-image-style";
@@ -99,7 +98,6 @@ export function revisionContent(revision: RevisionRow): GuideContent {
     category: revision.category,
     subcategoryId: revision.subcategoryId,
     subcategoryGroupId: revision.subcategoryGroupId,
-    topicIds: revision.topicIds,
     products: revision.products,
     seoTitle: revision.seoTitle,
     seoDescription: revision.seoDescription,
@@ -135,14 +133,9 @@ export async function collectPublishIssues(tx: Db, content: GuideContent, lock: 
     : null;
   const productRows = productQuery ? await (lock ? productQuery.for("share") : productQuery) : [];
 
-  const topicRows = content.topicIds.length
-    ? await tx.select({ id: topics.id }).from(topics).where(inArray(topics.id, content.topicIds))
-    : [];
-
   const knownMediaIds = new Set(mediaRows.map((row) => row.id.toLowerCase()));
   const issues = publishIssues(content, {
     productStatus: new Map(productRows.map((row) => [row.id, row.status])),
-    knownTopicIds: new Set(topicRows.map((row) => row.id)),
     featuredImageExists: content.featuredImageId
       ? knownMediaIds.has(content.featuredImageId.toLowerCase())
       : false,
@@ -274,7 +267,7 @@ export async function decideReview(
   });
 }
 
-export type PublicPathsChange = { slug: string; category: string | null; topicIds: string[] };
+export type PublicPathsChange = { slug: string; category: string | null };
 
 export async function publishGuide(
   db: Db,
@@ -348,7 +341,6 @@ export async function publishGuide(
     return {
       slug: revision.slug,
       category: revision.category,
-      topicIds: revision.topicIds,
       firstPublication,
     };
   });
@@ -376,7 +368,6 @@ export async function unpublishGuide(
       .select({
         slug: guideRevisions.slug,
         category: guideRevisions.category,
-        topicIds: guideRevisions.topicIds,
         revisionNumber: guideRevisions.revisionNumber,
       })
       .from(guideRevisions)
@@ -400,7 +391,6 @@ export async function unpublishGuide(
     return {
       slug: revision?.slug ?? guide.slug,
       category: revision?.category ?? null,
-      topicIds: revision?.topicIds ?? [],
     };
   });
 }

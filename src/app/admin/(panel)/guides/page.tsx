@@ -58,7 +58,7 @@ export default async function GuidesAdminPage({ searchParams }: Props) {
           canCreate ? (
             <>
               <ButtonLink href="/admin/guides/import" variant="secondary">
-                Import Word document
+                Import documents
               </ButtonLink>
               <ButtonLink href="/admin/guides/new">Create Article</ButtonLink>
             </>

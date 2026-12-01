@@ -5,14 +5,14 @@ import { Pagination } from "@/components/site/pagination";
 import { categoryPath, subcategoryPath, type CategorySlug } from "@/content/categories";
 import type { GuideSummary } from "@/server/public-content";
 
-type Topic = { id: string; slug: string; name: string };
+type SpecificSubcategory = { id: string; slug: string; name: string };
 
 export function SubcategoryListing({
   categoryName,
   category,
   group,
-  topics = [],
-  activeTopic,
+  subcategories = [],
+  activeSubcategory,
   guides,
   page,
   totalPages,
@@ -21,25 +21,25 @@ export function SubcategoryListing({
   categoryName: string;
   category: CategorySlug;
   group: { slug: string; name: string; description: string };
-  topics?: readonly Topic[];
-  /** The topic being shown; the whole subcategory when absent. */
-  activeTopic?: Pick<Topic, "slug" | "name">;
+  subcategories?: readonly SpecificSubcategory[];
+  /** The specific subcategory being shown; the parent subcategory when absent. */
+  activeSubcategory?: Pick<SpecificSubcategory, "slug" | "name">;
   guides: readonly GuideSummary[];
   page: number;
   totalPages: number;
-  /** Shown on a topic page with no articles of its own: the rest of its subcategory. */
+  /** Shown on a specific subcategory page with no articles of its own: the parent subcategory. */
   fallback?: { name: string; path: string; guides: readonly GuideSummary[] };
 }) {
   const groupPath = subcategoryPath(category, group.slug);
-  const name = activeTopic?.name ?? group.name;
-  const path = activeTopic ? subcategoryPath(category, activeTopic.slug) : groupPath;
+  const name = activeSubcategory?.name ?? group.name;
+  const path = activeSubcategory ? subcategoryPath(category, activeSubcategory.slug) : groupPath;
   const tabs = [
-    { key: "all", name: "All", href: groupPath, active: !activeTopic },
-    ...topics.map((topic) => ({
-      key: topic.id,
-      name: topic.name,
-      href: subcategoryPath(category, topic.slug),
-      active: topic.slug === activeTopic?.slug,
+    { key: "all", name: "All", href: groupPath, active: !activeSubcategory },
+    ...subcategories.map((subcategory) => ({
+      key: subcategory.id,
+      name: subcategory.name,
+      href: subcategoryPath(category, subcategory.slug),
+      active: subcategory.slug === activeSubcategory?.slug,
     })),
   ];
   return (
@@ -52,16 +52,16 @@ export function SubcategoryListing({
           { name: "Home", href: "/" },
           { name: categoryName, href: categoryPath(category) },
           { name: group.name, href: groupPath },
-          ...(activeTopic ? [{ name: activeTopic.name, href: path }] : []),
+          ...(activeSubcategory ? [{ name: activeSubcategory.name, href: path }] : []),
         ]}
       >
-        {topics.length ? (
+        {subcategories.length ? (
           <nav
             className="mt-7 flex flex-col gap-3 border-t border-line pt-5 sm:flex-row sm:items-center sm:gap-5"
-            aria-labelledby="subcategory-topics-heading"
+            aria-labelledby="subcategory-list-heading"
           >
-            <h2 id="subcategory-topics-heading" className="eyebrow shrink-0">
-              Topics
+            <h2 id="subcategory-list-heading" className="eyebrow shrink-0">
+              Subcategories
             </h2>
             <ul className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:gap-2.5">
               {tabs.map((tab) => (
@@ -70,7 +70,7 @@ export function SubcategoryListing({
                     href={tab.href}
                     scroll={false}
                     aria-current={tab.active ? "page" : undefined}
-                    className="topic-chip w-full justify-center text-center sm:w-auto"
+                    className="subcategory-chip w-full justify-center text-center sm:w-auto"
                   >
                     {tab.key === "all" ? "All guides" : tab.name}
                   </Link>

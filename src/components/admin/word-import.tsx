@@ -123,16 +123,16 @@ export function WordImport({ csrf }: { csrf: string }) {
   return (
     <div className="grid gap-6">
       <section className="rounded-(--radius-card) border border-line bg-surface p-5 sm:p-6">
-        <h2 className="font-sans text-base font-semibold tracking-normal">1. Choose the Word document</h2>
+        <h2 className="font-sans text-base font-semibold tracking-normal">1. Choose a document</h2>
         <div className="mt-4 grid gap-4">
           <div className="space-y-1.5">
             <label htmlFor={inputId} className="block text-sm font-medium">
-              Word document (.docx)
+              Word (.docx) or PDF (.pdf)
             </label>
             <input
               id={inputId}
               type="file"
-              accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+              accept=".docx,.pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/pdf"
               className={fileInputClasses}
               onChange={(event) => {
                 setFile(event.target.files?.[0] ?? null);
@@ -186,7 +186,7 @@ export function WordImport({ csrf }: { csrf: string }) {
         </h2>
         <ul className="mt-3 list-disc space-y-1.5 pl-5 text-sm text-muted">
           <li>
-            Upload one Word <code>.docx</code> file (up to 10 MB). PDF and other file types are not supported.
+            Upload one Word <code>.docx</code> or text-based PDF <code>.pdf</code> file (up to 10 MB).
           </li>
           <li>
             Put each article between its own <code>=== ARTICLE START ===</code> and{" "}
@@ -198,11 +198,10 @@ export function WordImport({ csrf }: { csrf: string }) {
           </li>
           <li>
             Use Markdown in the body, such as <code>## Section heading</code>, <code>**bold**</code>, lists
-            and links. Word styling and pictures are ignored.
+            and links. Formatting and pictures are ignored. PDFs must contain selectable text; scanned PDFs
+            cannot be read.
           </li>
-          <li>
-            Use a category name or slug. Subcategory, topic and product names must match items in this site.
-          </li>
+          <li>Use a category name or slug. Subcategory and product names must match items in this site.</li>
           <li>
             A matching article title creates a new draft revision; a new title creates a new draft. Importing
             never publishes.
@@ -221,7 +220,6 @@ export function WordImport({ csrf }: { csrf: string }) {
               "excerpt: A short summary for this article.",
               "category: Bathroom",
               "subcategory: Storage and Shelves",
-              "topics: [Towel Storage, Bath Accessories]",
               "products: []",
               "submitForReview: false",
               "body:",

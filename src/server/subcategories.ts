@@ -231,7 +231,7 @@ export async function subcategoryPreviewLines(db: Db): Promise<Partial<Record<Ca
   return lines;
 }
 
-/** The subcategory buttons an article can be filed under, each with the topics it offers. */
+/** The category subcategory buttons an article can be filed under, with their more specific areas. */
 export async function listSubcategoryChoices(db: Db) {
   const [groups, items] = await Promise.all([
     db
@@ -255,14 +255,14 @@ export async function listSubcategoryChoices(db: Db) {
   ]);
   return groups.map(({ slug, ...group }) => ({
     ...group,
-    topics: items
+    items: items
       .filter((item) => item.groupId === group.id && item.slug !== slug)
       .map(({ id, name }) => ({ id, name })),
   }));
 }
 
-/** Topics shown on a subcategory page. A topic with the subcategory’s own address is only a filing placeholder. */
-export async function listTopicsForGroup(
+/** More specific subcategories shown on a category subcategory page. */
+export async function listSpecificSubcategoriesForGroup(
   db: Db,
   groupId: string,
   groupSlug: string,
@@ -280,7 +280,7 @@ export async function listTopicsForGroup(
 }
 /**
  * Breadcrumbs for where an article sits under its category: the subcategory and, when one was
- * chosen, the topic. A topic with the subcategory's own address is only a filing placeholder.
+ * chosen, the more specific subcategory. A row with the parent address is only a filing placeholder.
  */
 export async function guideSection(
   db: Db,
@@ -288,7 +288,7 @@ export async function guideSection(
 ): Promise<{ name: string; href: string }[]> {
   const category = guide.category;
   if (!category) return [];
-  const topicRow = guide.subcategoryId
+  const subcategoryRow = guide.subcategoryId
     ? (
         await db
           .select({ slug: subcategories.slug, name: subcategories.name, groupId: subcategories.groupId })
@@ -297,7 +297,7 @@ export async function guideSection(
           .limit(1)
       )[0]
     : undefined;
-  const groupId = guide.subcategoryGroupId ?? topicRow?.groupId;
+  const groupId = guide.subcategoryGroupId ?? subcategoryRow?.groupId;
   if (!groupId) return [];
   const [group] = await db
     .select({ slug: subcategoryGroups.slug, name: subcategoryGroups.name })
@@ -306,8 +306,8 @@ export async function guideSection(
     .limit(1);
   if (!group) return [];
   const crumbs = [{ name: group.name, href: subcategoryPath(category, group.slug) }];
-  if (topicRow && topicRow.groupId === groupId && topicRow.slug !== group.slug) {
-    crumbs.push({ name: topicRow.name, href: subcategoryPath(category, topicRow.slug) });
+  if (subcategoryRow && subcategoryRow.groupId === groupId && subcategoryRow.slug !== group.slug) {
+    crumbs.push({ name: subcategoryRow.name, href: subcategoryPath(category, subcategoryRow.slug) });
   }
   return crumbs;
 }

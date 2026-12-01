@@ -19,7 +19,7 @@ export async function listLinkTargets(
   const nameOf = (slug: CategorySlug | null) =>
     slug ? (categories.find((category) => category.slug === slug)?.name ?? slug) : null;
 
-  const [groupRows, topicRows, articleRows] = await Promise.all([
+  const [groupRows, subcategoryRows, articleRows] = await Promise.all([
     db
       .select({
         id: subcategoryGroups.id,
@@ -30,12 +30,7 @@ export async function listLinkTargets(
       .from(subcategoryGroups)
       .orderBy(asc(subcategoryGroups.position), asc(subcategoryGroups.name)),
     db
-      .select({
-        groupId: subcategories.groupId,
-        category: subcategories.category,
-        slug: subcategories.slug,
-        name: subcategories.name,
-      })
+      .select({ id: subcategories.id, groupId: subcategories.groupId, slug: subcategories.slug, name: subcategories.name })
       .from(subcategories)
       .orderBy(asc(subcategories.position), asc(subcategories.name)),
     db
@@ -60,9 +55,12 @@ export async function listLinkTargets(
         categoryName: nameOf(group.category)!,
         name: group.name,
         path: subcategoryPath(group.category, group.slug),
-        topics: topicRows
-          .filter((topic) => topic.groupId === group.id && topic.slug !== group.slug)
-          .map((topic) => ({ name: topic.name, path: subcategoryPath(topic.category, topic.slug) })),
+        subcategories: subcategoryRows
+          .filter((subcategory) => subcategory.groupId === group.id && subcategory.slug !== group.slug)
+          .map((subcategory) => ({
+            name: subcategory.name,
+            path: subcategoryPath(group.category, subcategory.slug),
+          })),
       })),
     articles: articleRows.map((row) => ({
       id: row.id,

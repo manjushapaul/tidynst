@@ -183,7 +183,6 @@ export function auditEntityHref(
   if (entityType === "site" && can(actor, "site.manage")) return "/admin/homepage";
   if (!entityType || !entityId || !UUID.test(entityId)) return null;
   if (entityType === "guide" && can(actor, "guide.editAny")) return `/admin/guides/${entityId}`;
-  if (entityType === "topic" && can(actor, "topic.manage")) return "/admin/topics";
   if (entityType === "product" && can(actor, "product.manage")) return `/admin/products/${entityId}`;
   if (entityType === "user" && can(actor, "user.manage")) return "/admin/users";
   if (entityType === "media") return "/admin/media";

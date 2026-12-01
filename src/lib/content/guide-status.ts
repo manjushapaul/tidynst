@@ -12,7 +12,7 @@ export const REVIEW_LABELS: Record<ReviewState, string> = {
 export const REVIEW_STATUS_LABEL = "Review status";
 
 /**
- * Editor-facing name for the automated publication checks (length, headings, links, topics,
+ * Editor-facing name for the automated publication checks (length, headings, links, subcategories,
  * images and active products). These checks do not approve an article.
  */
 export const CONTENT_CHECKS_LABEL = "Content checks";

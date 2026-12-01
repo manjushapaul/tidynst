@@ -22,6 +22,9 @@ const securityHeaders = [
 const nextConfig: NextConfig = {
   // PDF.js uses Node-specific module and worker behavior during PDF extraction.
   serverExternalPackages: ["pdfjs-dist"],
+  outputFileTracingIncludes: {
+    "/admin/guides/import/run": ["./node_modules/pdfjs-dist/legacy/build/pdf.worker.mjs"],
+  },
   poweredByHeader: false,
   images: {
     formats: ["image/avif", "image/webp"],

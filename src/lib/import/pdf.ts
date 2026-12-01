@@ -11,6 +11,9 @@ export async function pdfParagraphs(bytes: Uint8Array): Promise<string[]> {
     throw new PdfReadError("This is not a PDF document.");
   }
 
+  // PDF.js otherwise imports its worker through a runtime-generated path. That file
+  // can be omitted from a traced serverless route bundle, so load it explicitly.
+  await import("pdfjs-dist/legacy/build/pdf.worker.mjs");
   const { getDocument } = await import("pdfjs-dist/legacy/build/pdf.mjs");
   const task = getDocument({
     data: new Uint8Array(bytes),

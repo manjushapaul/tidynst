@@ -119,9 +119,22 @@ function ImageLayoutNodeView({ node, updateAttributes, deleteNode }: NodeViewPro
       )}
       <ImageStyleDialog
         image={editing}
+        imageArrangement={
+          block
+            ? {
+                direction:
+                  block.layout === "gallery" || block.layout === "side-by-side" ? "horizontal" : "vertical",
+                images: images.flatMap((image) =>
+                  typeof image.src === "string"
+                    ? [{ src: image.src, alt: typeof image.alt === "string" ? image.alt : "" }]
+                    : [],
+                ),
+              }
+            : undefined
+        }
         initial={resolveImageStyle(editing ? splitImageSrc(editing.src).style : null, ARTICLE_IMAGE_DEFAULTS)}
         onClose={() => setEditing(null)}
-        onSave={(style) => {
+        onSave={(style, direction) => {
           if (!editing || !block) return;
           const updatedImages = images.map((image, index) =>
             index === editing.index && typeof image.src === "string"
@@ -129,7 +142,14 @@ function ImageLayoutNodeView({ node, updateAttributes, deleteNode }: NodeViewPro
               : image,
           );
           updateAttributes({
-            encoded: encodeURIComponent(JSON.stringify({ ...block, images: updatedImages })),
+            encoded: encodeURIComponent(
+              JSON.stringify({
+                ...block,
+                layout:
+                  direction === "horizontal" ? "gallery" : direction === "vertical" ? "full" : block.layout,
+                images: updatedImages,
+              }),
+            ),
           });
           setEditing(null);
         }}

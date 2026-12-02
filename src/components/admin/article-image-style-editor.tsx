@@ -60,22 +60,28 @@ const SETTINGS = Object.keys(ARTICLE_IMAGE_DEFAULTS) as ArticleImageSetting[];
 export function ImageStyleDialog({
   image,
   initial,
+  imageArrangement,
   onSave,
   onClose,
 }: {
   image: { src: string; alt: string } | null;
   initial: ArticleImageStyle;
-  onSave: (style: ArticleImageStyle) => void;
+  imageArrangement?: { direction: "vertical" | "horizontal"; images: Array<{ src: string; alt: string }> };
+  onSave: (style: ArticleImageStyle, direction?: "vertical" | "horizontal") => void;
   onClose: () => void;
 }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   const [draft, setDraft] = useState(initial);
+  const [direction, setDirection] = useState(imageArrangement?.direction ?? "vertical");
   const shown = image?.src ?? null;
   const [shownFor, setShownFor] = useState<string | null>(null);
   if (shown !== shownFor) {
     setShownFor(shown);
-    if (shown) setDraft(initial);
+    if (shown) {
+      setDraft(initial);
+      setDirection(imageArrangement?.direction ?? "vertical");
+    }
   }
 
   useEffect(() => {
@@ -112,6 +118,30 @@ export function ImageStyleDialog({
           </p>
           <div className="grid gap-6 sm:grid-cols-[minmax(0,1fr)_14rem]">
             <div className="grid gap-4 sm:grid-cols-2">
+              {imageArrangement ? (
+                <fieldset className="sm:col-span-2">
+                  <legend className="mb-2 font-medium">Arrange images</legend>
+                  <div className="flex flex-wrap gap-4 text-sm">
+                    {(
+                      [
+                        ["vertical", "Vertical stack"],
+                        ["horizontal", "Horizontal row / gallery"],
+                      ] as const
+                    ).map(([value, label]) => (
+                      <label key={value} className="flex items-center gap-2">
+                        <input
+                          type="radio"
+                          name={`${titleId}-direction`}
+                          value={value}
+                          checked={direction === value}
+                          onChange={() => setDirection(value)}
+                        />
+                        {label}
+                      </label>
+                    ))}
+                  </div>
+                </fieldset>
+              ) : null}
               {SETTINGS.map((setting) => (
                 <SettingSelect
                   key={setting}
@@ -121,7 +151,30 @@ export function ImageStyleDialog({
                 />
               ))}
             </div>
-            {image ? (
+            {imageArrangement ? (
+              <figure className="space-y-2">
+                <div
+                  className="grid gap-2"
+                  style={{
+                    gridTemplateColumns:
+                      direction === "horizontal"
+                        ? `repeat(${imageArrangement.images.length >= 3 ? 3 : 2}, minmax(0, 1fr))`
+                        : "minmax(0, 1fr)",
+                  }}
+                >
+                  {imageArrangement.images.map((item, index) => (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      key={`${item.src}-${index}`}
+                      src={item.src.split("#", 1)[0]}
+                      alt={item.alt}
+                      className="max-h-96 w-full rounded-xl bg-oak-pale object-contain shadow-(--shadow-card)"
+                    />
+                  ))}
+                </div>
+                <figcaption className="text-center text-xs text-muted">Live layout preview</figcaption>
+              </figure>
+            ) : image ? (
               <figure className="space-y-2">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
@@ -140,7 +193,7 @@ export function ImageStyleDialog({
             type="button"
             className="rounded-full bg-oak px-4 py-2 text-sm font-medium text-white"
             onClick={() => {
-              onSave(draft);
+              onSave(draft, imageArrangement ? direction : undefined);
               dialogRef.current?.close();
             }}
           >

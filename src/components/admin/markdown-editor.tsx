@@ -20,7 +20,7 @@ import {
   splitImageSrc,
   withImageStyle,
 } from "@/lib/content/article-image-style";
-import { removeImageAt, setImageSrcAt } from "@/lib/content/body-images";
+import { imageLayoutMarkdown, removeImageAt, setImageSrcAt } from "@/lib/content/body-images";
 import { countWords, readingMinutes } from "@/lib/content/markdown";
 import type { LinkTargets } from "@/lib/content/link-targets";
 import { cn } from "@/lib/cn";
@@ -473,18 +473,26 @@ export function MarkdownEditor({
       {imageStyles ? (
         <ImageStyleDialog
           image={editing}
+          imageArrangement={
+            editing ? { direction: "vertical", images: [{ src: editing.src, alt: editing.alt }] } : undefined
+          }
           initial={resolveImageStyle(editing?.style ?? null, articleStyle)}
           onClose={() => setEditing(null)}
-          onSave={(style) => {
+          onSave={(style, direction) => {
             if (!editing) return;
-            onChange(
-              setImageSrcAt(
-                value,
-                editing.start,
-                editing.end,
-                withImageStyle(editing.src, style, articleStyle),
-              ),
-            );
+            const src = withImageStyle(editing.src, style, articleStyle);
+            if (direction === "horizontal") {
+              const original = value.slice(editing.start, editing.end);
+              const caption = /^!\[[^\]]*\]\([^\s)]+\s+"([^"\n]*)"\)$/.exec(original)?.[1];
+              onChange(
+                `${value.slice(0, editing.start)}${imageLayoutMarkdown(
+                  [{ src, altText: editing.alt, caption }],
+                  "horizontal",
+                )}${value.slice(editing.end)}`,
+              );
+              return;
+            }
+            onChange(setImageSrcAt(value, editing.start, editing.end, src));
           }}
         />
       ) : null}

@@ -1,6 +1,17 @@
 "use client";
 
-import { type KeyboardEvent, useCallback, useEffect, useState } from "react";
+import { Node, mergeAttributes } from "@tiptap/core";
+import { Markdown } from "@tiptap/markdown";
+import {
+  useEditor,
+  EditorContent,
+  ReactNodeViewRenderer,
+  NodeViewWrapper,
+  type NodeViewProps,
+} from "@tiptap/react";
+import Image from "@tiptap/extension-image";
+import StarterKit from "@tiptap/starter-kit";
+import { useCallback, useEffect, useState } from "react";
 import { type EditableImage, MarkdownContent } from "@/components/content/markdown-content";
 import {
   ARTICLE_IMAGE_DEFAULTS,
@@ -8,21 +19,73 @@ import {
   resolveImageStyle,
   withImageStyle,
 } from "@/lib/content/article-image-style";
-import { insertSnippet, removeImageAt, setImageSrcAt } from "@/lib/content/body-images";
-import {
-  continueList,
-  type FormatEdit,
-  formatLines,
-  insertLink,
-  insertLinkTo,
-  wrapSelection,
-} from "@/lib/content/markdown-format";
+import { removeImageAt, setImageSrcAt } from "@/lib/content/body-images";
 import { countWords, readingMinutes } from "@/lib/content/markdown";
 import type { LinkTargets } from "@/lib/content/link-targets";
 import { cn } from "@/lib/cn";
 import { ImageStyleDialog } from "./article-image-style-editor";
-import { inputClasses } from "./form";
 import { LinkPicker } from "./link-picker";
+
+function ImageLayoutNodeView({ node }: NodeViewProps) {
+  const encoded = typeof node.attrs.encoded === "string" ? node.attrs.encoded : "";
+  let imageCount = 0;
+  let layout = "custom";
+  try {
+    const block = JSON.parse(decodeURIComponent(encoded)) as { images?: unknown[]; layout?: string };
+    imageCount = block.images?.length ?? 0;
+    layout = block.layout ?? "full";
+  } catch {
+    // Keep invalid or older data visible and intact for manual repair.
+  }
+
+  return (
+    <NodeViewWrapper className="my-3 rounded-xl border border-dashed border-line bg-sand p-3 text-sm text-muted">
+      Article image layout · {layout} · {imageCount} {imageCount === 1 ? "image" : "images"}. Edit image
+      layout in Preview.
+    </NodeViewWrapper>
+  );
+}
+
+const ArticleImageLayout = Node.create({
+  name: "tidynestImageLayout",
+  group: "block",
+  atom: true,
+  selectable: true,
+  addAttributes() {
+    return { encoded: { default: "" } };
+  },
+  parseHTML() {
+    return [
+      {
+        tag: "div[data-tidynest-image-layout]",
+        getAttrs: (element) => ({ encoded: (element as HTMLElement).dataset.encoded ?? "" }),
+      },
+    ];
+  },
+  renderHTML({ HTMLAttributes }) {
+    return ["div", mergeAttributes(HTMLAttributes, { "data-tidynest-image-layout": "" })];
+  },
+  addNodeView() {
+    return ReactNodeViewRenderer(ImageLayoutNodeView);
+  },
+  markdownTokenizer: {
+    name: "tidynestImageLayout",
+    level: "block",
+    start: "```tidynest-images",
+    tokenize(source) {
+      const match = /^```tidynest-images\s*\n([^\n]+)\n```(?:\n|$)/.exec(source);
+      if (!match) return undefined;
+      return { type: "tidynestImageLayout", raw: match[0], encoded: match[1] ?? "" };
+    },
+  },
+  parseMarkdown(token) {
+    return { type: "tidynestImageLayout", attrs: { encoded: token.encoded ?? "" } };
+  },
+  renderMarkdown(node) {
+    const encoded = typeof node.attrs?.encoded === "string" ? node.attrs.encoded : "";
+    return `\`\`\`tidynest-images\n${encoded}\n\`\`\`\n\n`;
+  },
+});
 
 export function MarkdownEditor({
   id,
@@ -43,125 +106,96 @@ export function MarkdownEditor({
   describedBy?: string;
   invalid?: boolean;
   insertRef?: { current: ((snippet: string, options?: { block?: boolean }) => void) | null };
-  /** Overrides the default body layout tip under the textarea. Pass `null` to hide it. */
   layoutHint?: string | null;
-  /**
-   * Adds an Edit button to each image in the preview for choosing how it is shown. The value is
-   * the article's settings, used by images that have none of their own.
-   */
   imageStyles?: ArticleImageStyle;
-  /** Pages the Link button can choose from. Without them it inserts a link to type the address of. */
   linkTargets?: LinkTargets;
 }) {
   const [pane, setPane] = useState<"write" | "preview">("write");
-  const [linking, setLinking] = useState<{ start: number; end: number } | null>(null);
+  const [linking, setLinking] = useState<{ from: number; to: number; selectedText: string } | null>(null);
   const [editing, setEditing] = useState<EditableImage | null>(null);
   const articleStyle = imageStyles ?? ARTICLE_IMAGE_DEFAULTS;
   const words = countWords(value);
   const minutes = readingMinutes(value);
 
-  const insert = useCallback(
-    (snippet: string, options?: { block?: boolean }) => {
-      const area = document.getElementById(id);
-      if (!(area instanceof HTMLTextAreaElement)) {
-        onChange(insertSnippet(value, value.length, value.length, snippet, options?.block).value);
-        return;
-      }
-      const { value: next, cursor } = insertSnippet(
-        value,
-        area.selectionStart,
-        area.selectionEnd,
-        snippet,
-        options?.block,
-      );
-      onChange(next);
-      requestAnimationFrame(() => {
-        area.focus();
-        area.setSelectionRange(cursor, cursor);
-      });
+  const editor = useEditor({
+    immediatelyRender: false,
+    extensions: [StarterKit, Image.configure({ allowBase64: false }), ArticleImageLayout, Markdown],
+    content: value,
+    contentType: "markdown",
+    onUpdate: ({ editor: updated }) => {
+      const markdown = updated.getMarkdown();
+      if (markdown !== value) onChange(markdown);
     },
-    [id, onChange, value],
+    editorProps: {
+      attributes: {
+        id,
+        "aria-label": "Article body visual editor",
+        "aria-describedby": [describedBy, layoutHint === null ? undefined : `${id}-layout-hint`]
+          .filter(Boolean)
+          .join(" "),
+        "aria-invalid": invalid ? "true" : "false",
+        class: "tiptap-editor-content",
+        spellcheck: "true",
+      },
+    },
+  });
+
+  useEffect(() => {
+    if (!editor || editor.getMarkdown() === value) return;
+    editor.commands.setContent(value, { contentType: "markdown", emitUpdate: false });
+  }, [editor, value]);
+
+  const insert = useCallback(
+    (snippet: string) => {
+      if (!editor) return;
+      editor.chain().focus().insertContent(snippet, { contentType: "markdown" }).run();
+    },
+    [editor],
   );
 
   useEffect(() => {
     if (!insertRef) return;
     insertRef.current = insert;
+    return () => {
+      if (insertRef.current === insert) insertRef.current = null;
+    };
   }, [insert, insertRef]);
 
-  function apply(format: (value: string, start: number, end: number) => FormatEdit | null) {
-    const area = document.getElementById(id);
-    if (!(area instanceof HTMLTextAreaElement)) return false;
-    const edit = format(value, area.selectionStart, area.selectionEnd);
-    if (!edit) return false;
-    onChange(edit.value);
-    requestAnimationFrame(() => {
-      area.focus();
-      area.setSelectionRange(edit.selectionStart, edit.selectionEnd);
-    });
-    return true;
-  }
-
   function openLinkPicker() {
-    const area = document.getElementById(id);
-    if (!(area instanceof HTMLTextAreaElement)) return;
-    setLinking({ start: area.selectionStart, end: area.selectionEnd });
+    if (!editor) return;
+    const { from, to } = editor.state.selection;
+    setLinking({ from, to, selectedText: editor.state.doc.textBetween(from, to, " ") });
   }
 
   function insertChosenLink(url: string, text: string, fallback: string) {
-    if (!linking) return;
-    const edit = insertLinkTo(value, linking.start, linking.end, url, text, fallback);
+    if (!editor || !linking) return;
+    editor
+      .chain()
+      .focus()
+      .setTextSelection({ from: linking.from, to: linking.to })
+      .insertContent({
+        type: "text",
+        text: text || linking.selectedText || fallback,
+        marks: [{ type: "link", attrs: { href: url } }],
+      })
+      .run();
     setLinking(null);
-    onChange(edit.value);
-    requestAnimationFrame(() => {
-      const area = document.getElementById(id);
-      if (!(area instanceof HTMLTextAreaElement)) return;
-      area.focus();
-      area.setSelectionRange(edit.selectionStart, edit.selectionEnd);
-    });
   }
 
-  const tools: { label: string; title: string; className?: string; run: Parameters<typeof apply>[0] }[] = [
-    { label: "Heading", title: "Section heading (##)", run: (v, s, e) => formatLines(v, s, e, "h2") },
-    { label: "Subheading", title: "Subheading (###)", run: (v, s, e) => formatLines(v, s, e, "h3") },
-    {
-      label: "Bold",
-      title: "Bold (Ctrl or ⌘ + B)",
-      className: "font-bold",
-      run: (v, s, e) => wrapSelection(v, s, e, "**", "bold text"),
-    },
-    {
-      label: "Italic",
-      title: "Italic (Ctrl or ⌘ + I)",
-      className: "italic",
-      run: (v, s, e) => wrapSelection(v, s, e, "_", "italic text"),
-    },
-    { label: "• Bulleted list", title: "Bulleted list", run: (v, s, e) => formatLines(v, s, e, "bullet") },
-    { label: "1. Numbered list", title: "Numbered list", run: (v, s, e) => formatLines(v, s, e, "number") },
-    { label: "Tip", title: "Practical tip box", run: (v, s, e) => formatLines(v, s, e, "tip") },
-    { label: "Link", title: "Link", run: insertLink },
-  ];
-
-  function onKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
-    if (event.nativeEvent.isComposing) return;
-    const shortcut = event.metaKey || event.ctrlKey;
-    if (shortcut && !event.shiftKey && !event.altKey && (event.key === "b" || event.key === "i")) {
-      event.preventDefault();
-      apply((v, s, e) =>
-        event.key === "b"
-          ? wrapSelection(v, s, e, "**", "bold text")
-          : wrapSelection(v, s, e, "_", "italic text"),
-      );
-      return;
-    }
-    if (event.key === "Enter" && !event.shiftKey && !shortcut && !event.altKey) {
-      const area = event.currentTarget;
-      if (area.selectionStart !== area.selectionEnd) return;
-      if (apply((v, s) => continueList(v, s))) event.preventDefault();
-    }
+  function applyTip() {
+    if (!editor) return;
+    const { from } = editor.state.selection;
+    editor.chain().focus().toggleBlockquote().run();
+    editor
+      .chain()
+      .focus()
+      .insertContentAt(from, { type: "text", text: "Tip: ", marks: [{ type: "bold" }] })
+      .run();
   }
 
   return (
     <div>
+      <input type="hidden" name={name} value={value} />
       <div className="mb-2 flex items-center justify-between gap-3">
         <div className="flex rounded-full bg-sand p-1 lg:hidden" role="tablist" aria-label="Editor panes">
           {(["write", "preview"] as const).map((item) => (
@@ -176,7 +210,7 @@ export function MarkdownEditor({
               )}
               onClick={() => setPane(item)}
             >
-              {item === "write" ? "Write" : "Preview"}
+              {item === "write" ? "Edit" : "Preview"}
             </button>
           ))}
         </div>
@@ -186,9 +220,6 @@ export function MarkdownEditor({
       </div>
       <div className="grid gap-4 lg:grid-cols-2">
         <div className={cn(pane === "write" ? "block" : "hidden", "lg:block")}>
-          <label htmlFor={id} className="sr-only">
-            Article body in Markdown
-          </label>
           <div className="relative">
             <div
               role="toolbar"
@@ -196,60 +227,108 @@ export function MarkdownEditor({
               aria-controls={id}
               className="mb-2 flex flex-wrap gap-1 rounded-xl border border-line bg-sand p-1"
             >
-              {tools.map((tool) => {
-                const picksLink = tool.run === insertLink && linkTargets;
-                return (
-                  <button
-                    key={tool.label}
-                    type="button"
-                    title={picksLink ? "Link to a subcategory, article or website" : tool.title}
-                    aria-label={picksLink ? "Link to a subcategory, article or website" : tool.title}
-                    aria-haspopup={picksLink ? "dialog" : undefined}
-                    aria-expanded={picksLink ? linking !== null : undefined}
-                    onMouseDown={(event) => event.preventDefault()}
-                    onClick={() => (picksLink ? openLinkPicker() : apply(tool.run))}
-                    className={cn(
-                      "rounded-lg px-2.5 py-1 text-xs text-ink hover:bg-surface focus-visible:bg-surface",
-                      picksLink && linking && "bg-surface",
-                      tool.className,
-                    )}
-                  >
-                    {tool.label}
-                  </button>
-                );
-              })}
+              <button
+                type="button"
+                title="Section heading"
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => editor?.chain().focus().toggleHeading({ level: 2 }).run()}
+                className="editor-tool"
+              >
+                Heading
+              </button>
+              <button
+                type="button"
+                title="Subheading"
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => editor?.chain().focus().toggleHeading({ level: 3 }).run()}
+                className="editor-tool"
+              >
+                Subheading
+              </button>
+              <button
+                type="button"
+                title="Bold (Ctrl or ⌘ + B)"
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => editor?.chain().focus().toggleBold().run()}
+                className="editor-tool font-bold"
+              >
+                Bold
+              </button>
+              <button
+                type="button"
+                title="Italic (Ctrl or ⌘ + I)"
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => editor?.chain().focus().toggleItalic().run()}
+                className="editor-tool italic"
+              >
+                Italic
+              </button>
+              <button
+                type="button"
+                title="Bulleted list"
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => editor?.chain().focus().toggleBulletList().run()}
+                className="editor-tool"
+              >
+                • List
+              </button>
+              <button
+                type="button"
+                title="Numbered list"
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => editor?.chain().focus().toggleOrderedList().run()}
+                className="editor-tool"
+              >
+                1. List
+              </button>
+              <button
+                type="button"
+                title="Practical tip box"
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={applyTip}
+                className="editor-tool"
+              >
+                Tip
+              </button>
+              <button
+                type="button"
+                title="Link"
+                aria-haspopup={linkTargets ? "dialog" : undefined}
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() =>
+                  linkTargets
+                    ? openLinkPicker()
+                    : editor?.chain().focus().toggleLink({ href: "https://" }).run()
+                }
+                className="editor-tool"
+              >
+                Link
+              </button>
             </div>
             {linking && linkTargets ? (
               <LinkPicker
                 targets={linkTargets}
-                selectedText={value.slice(linking.start, linking.end)}
+                selectedText={linking.selectedText}
                 onInsert={insertChosenLink}
                 onClose={() => {
                   setLinking(null);
-                  document.getElementById(id)?.focus();
+                  editor?.commands.focus();
                 }}
               />
             ) : null}
           </div>
-          <textarea
-            id={id}
-            name={name}
-            value={value}
-            onChange={(event) => onChange(event.target.value)}
-            onKeyDown={onKeyDown}
-            spellCheck
-            aria-describedby={
-              [describedBy, layoutHint === null ? undefined : `${id}-layout-hint`]
-                .filter(Boolean)
-                .join(" ") || undefined
-            }
-            aria-invalid={invalid || undefined}
-            className={cn(inputClasses, "min-h-80 font-mono text-sm leading-relaxed")}
-          />
+          <div
+            className={cn(
+              "min-h-80 rounded-xl border bg-surface px-4 py-3",
+              invalid ? "border-red-500" : "border-line",
+            )}
+          >
+            <EditorContent editor={editor} />
+          </div>
           {layoutHint === null ? null : (
             <p id={`${id}-layout-hint`} className="mt-2 text-xs text-muted">
               {layoutHint ??
-                "On the article page, a section (starting with a Heading) that contains an image shows that image beside its text, alternating left and right. Press Enter in a list to add the next item; press Enter on an empty item to end the list."}
+                "On the article page, a section (starting with a Heading) that contains an image shows that image beside its text, alternating left and right. Use Enter in a list to add an item; press Enter on an empty item to end the list."}
             </p>
           )}
         </div>

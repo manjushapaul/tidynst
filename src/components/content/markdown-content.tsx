@@ -142,6 +142,11 @@ function publicComponents(imageSizes?: BodyImageSizes): Components {
             <div
               className={`article-image-layout article-image-layout--${layout}`}
               data-side={block.side === "right" ? "right" : "left"}
+              style={
+                layout === "gallery"
+                  ? ({ "--article-gallery-columns": images.length } as CSSProperties)
+                  : undefined
+              }
             >
               {images.map((image, index) => (
                 <figure key={`${image.src}-${index}`}>

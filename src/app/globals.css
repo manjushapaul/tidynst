@@ -893,8 +893,8 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
-.article-image-layout--gallery:has(figure:nth-child(3)) {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+.article-image-layout--gallery {
+  grid-template-columns: repeat(var(--article-gallery-columns, 2), minmax(0, 1fr));
 }
 
 .article-image-layout--with-text {
@@ -916,6 +916,10 @@
   .article-image-layout--gallery:has(figure:nth-child(3)),
   .article-image-layout--with-text {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .article-image-layout--gallery {
+    --article-gallery-columns: 1;
   }
 
   .article-image-layout--with-text[data-side="right"] figure {

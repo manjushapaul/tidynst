@@ -390,10 +390,15 @@ export function MediaPicker({
         <ImageStyleDialog
           image={styling ? { src: styling.src, alt: styling.altText } : null}
           initial={stylingStyle}
+          imageArrangement={{
+            direction,
+            images: chosen.map(({ asset }) => ({ src: asset.src, alt: asset.altText })),
+          }}
           onClose={() => setStyling(null)}
-          onSave={(style) => {
+          onSave={(style, nextDirection) => {
             const id = styling?.id;
             setSelected((current) => current.map((item) => (item.id === id ? { ...item, style } : item)));
+            if (nextDirection) setDirection(nextDirection);
           }}
         />
       </dialog>

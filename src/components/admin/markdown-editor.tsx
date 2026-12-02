@@ -26,22 +26,76 @@ import { cn } from "@/lib/cn";
 import { ImageStyleDialog } from "./article-image-style-editor";
 import { LinkPicker } from "./link-picker";
 
-function ImageLayoutNodeView({ node }: NodeViewProps) {
+function ImageLayoutNodeView({ node, updateAttributes, deleteNode }: NodeViewProps) {
   const encoded = typeof node.attrs.encoded === "string" ? node.attrs.encoded : "";
-  let imageCount = 0;
-  let layout = "custom";
+  let block: { images?: Array<{ src?: unknown; alt?: unknown; caption?: unknown }>; layout?: string } | null =
+    null;
   try {
-    const block = JSON.parse(decodeURIComponent(encoded)) as { images?: unknown[]; layout?: string };
-    imageCount = block.images?.length ?? 0;
-    layout = block.layout ?? "full";
+    block = JSON.parse(decodeURIComponent(encoded));
   } catch {
     // Keep invalid or older data visible and intact for manual repair.
   }
+  const images = block?.images ?? [];
 
   return (
     <NodeViewWrapper className="my-3 rounded-xl border border-dashed border-line bg-sand p-3 text-sm text-muted">
-      Article image layout · {layout} · {imageCount} {imageCount === 1 ? "image" : "images"}. Edit image
-      layout in Preview.
+      <div className="mb-2 flex items-center justify-between gap-3">
+        <span>Article image layout · {block?.layout ?? "custom"}</span>
+        <span>
+          {images.length} {images.length === 1 ? "image" : "images"}
+        </span>
+      </div>
+      {images.length ? (
+        <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+          {images.map((image, index) => (
+            <li
+              key={`${String(image.src)}-${index}`}
+              className="relative rounded-lg border border-line bg-surface p-2"
+            >
+              {typeof image.src === "string" ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={image.src.split("#", 1)[0]}
+                  alt={typeof image.alt === "string" ? image.alt : ""}
+                  className="aspect-square w-full rounded-md object-contain"
+                />
+              ) : null}
+              <button
+                type="button"
+                contentEditable={false}
+                aria-label={`Remove image ${index + 1} from article`}
+                className="mt-1 rounded-full px-2 py-1 text-xs font-medium text-danger hover:bg-danger-pale"
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  const remaining = images.filter((_, imageIndex) => imageIndex !== index);
+                  if (!remaining.length) {
+                    deleteNode();
+                    return;
+                  }
+                  updateAttributes({
+                    encoded: encodeURIComponent(JSON.stringify({ ...block, images: remaining })),
+                  });
+                }}
+              >
+                Remove
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <div className="flex items-center justify-between gap-3">
+          <p>Image layout data could not be read.</p>
+          <button
+            type="button"
+            contentEditable={false}
+            className="text-xs font-medium text-danger"
+            onClick={deleteNode}
+          >
+            Remove block
+          </button>
+        </div>
+      )}
     </NodeViewWrapper>
   );
 }

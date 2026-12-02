@@ -199,6 +199,42 @@ const ArticleImageLayout = Node.create({
   },
 });
 
+function adjacentStandaloneImages(markdown: string, sourceStart: number) {
+  const matches = [...markdown.matchAll(/^!\[([^\]\n]*)\]\(([^)\s]+)(?:\s+"([^"\n]*)")?\)[ \t]*$/gm)];
+  const selectedIndex = matches.findIndex((match) => {
+    const start = match.index ?? -1;
+    return start <= sourceStart && start + match[0].length > sourceStart;
+  });
+  if (selectedIndex < 0) return null;
+
+  let first = selectedIndex;
+  let last = selectedIndex;
+  while (first > 0) {
+    const previous = matches[first - 1]!;
+    const current = matches[first]!;
+    const gap = markdown.slice((previous.index ?? 0) + previous[0].length, current.index ?? 0);
+    if (gap.trim()) break;
+    first -= 1;
+  }
+  while (last < matches.length - 1) {
+    const current = matches[last]!;
+    const next = matches[last + 1]!;
+    const gap = markdown.slice((current.index ?? 0) + current[0].length, next.index ?? 0);
+    if (gap.trim()) break;
+    last += 1;
+  }
+
+  return {
+    start: matches[first]!.index ?? 0,
+    end: (matches[last]!.index ?? 0) + matches[last]![0].length,
+    images: matches.slice(first, last + 1).map((match) => ({
+      src: match[2]!,
+      altText: match[1]!,
+      caption: match[3] ?? "",
+    })),
+  };
+}
+
 export function MarkdownEditor({
   id,
   name = "body",
@@ -482,14 +518,15 @@ export function MarkdownEditor({
             if (!editing) return;
             const src = withImageStyle(editing.src, style, articleStyle);
             if (direction === "horizontal") {
-              const original = value.slice(editing.start, editing.end);
-              const caption = /^!\[[^\]]*\]\([^\s)]+\s+"([^"\n]*)"\)$/.exec(original)?.[1];
-              onChange(
-                `${value.slice(0, editing.start)}${imageLayoutMarkdown(
-                  [{ src, altText: editing.alt, caption }],
-                  "horizontal",
-                )}${value.slice(editing.end)}`,
-              );
+              const adjacent = adjacentStandaloneImages(value, editing.start);
+              if (adjacent) {
+                const images = adjacent.images.map((image) =>
+                  image.src === editing.src ? { ...image, src } : image,
+                );
+                onChange(
+                  `${value.slice(0, adjacent.start)}${imageLayoutMarkdown(images, "horizontal")}${value.slice(adjacent.end)}`,
+                );
+              }
               return;
             }
             onChange(setImageSrcAt(value, editing.start, editing.end, src));

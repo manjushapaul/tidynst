@@ -17,6 +17,7 @@ import {
   ARTICLE_IMAGE_DEFAULTS,
   type ArticleImageStyle,
   resolveImageStyle,
+  splitImageSrc,
   withImageStyle,
 } from "@/lib/content/article-image-style";
 import { removeImageAt, setImageSrcAt } from "@/lib/content/body-images";
@@ -28,6 +29,7 @@ import { LinkPicker } from "./link-picker";
 
 function ImageLayoutNodeView({ node, updateAttributes, deleteNode }: NodeViewProps) {
   const encoded = typeof node.attrs.encoded === "string" ? node.attrs.encoded : "";
+  const [editing, setEditing] = useState<{ index: number; src: string; alt: string } | null>(null);
   let block: { images?: Array<{ src?: unknown; alt?: unknown; caption?: unknown }>; layout?: string } | null =
     null;
   try {
@@ -60,6 +62,25 @@ function ImageLayoutNodeView({ node, updateAttributes, deleteNode }: NodeViewPro
                   className="aspect-square w-full rounded-md object-contain"
                 />
               ) : null}
+              <button
+                type="button"
+                contentEditable={false}
+                aria-label={`Edit image ${index + 1} appearance`}
+                className="mt-1 mr-2 rounded-full px-2 py-1 text-xs font-medium text-oak-deep hover:bg-oak-pale"
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  if (typeof image.src === "string") {
+                    setEditing({
+                      index,
+                      src: image.src,
+                      alt: typeof image.alt === "string" ? image.alt : "",
+                    });
+                  }
+                }}
+              >
+                Edit
+              </button>
               <button
                 type="button"
                 contentEditable={false}
@@ -96,6 +117,23 @@ function ImageLayoutNodeView({ node, updateAttributes, deleteNode }: NodeViewPro
           </button>
         </div>
       )}
+      <ImageStyleDialog
+        image={editing}
+        initial={resolveImageStyle(editing ? splitImageSrc(editing.src).style : null, ARTICLE_IMAGE_DEFAULTS)}
+        onClose={() => setEditing(null)}
+        onSave={(style) => {
+          if (!editing || !block) return;
+          const updatedImages = images.map((image, index) =>
+            index === editing.index && typeof image.src === "string"
+              ? { ...image, src: withImageStyle(image.src, style) }
+              : image,
+          );
+          updateAttributes({
+            encoded: encodeURIComponent(JSON.stringify({ ...block, images: updatedImages })),
+          });
+          setEditing(null);
+        }}
+      />
     </NodeViewWrapper>
   );
 }

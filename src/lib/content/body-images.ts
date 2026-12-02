@@ -109,6 +109,25 @@ export function imagesMarkdown(
   return images.map((image) => imageMarkdown(image, image.caption)).join("\n\n");
 }
 
+/** A batch of images in an explicit vertical stack or horizontal gallery layout. */
+export function imageLayoutMarkdown(
+  images: ReadonlyArray<{ src: string; altText: string; caption?: string }>,
+  direction: "vertical" | "horizontal",
+): string {
+  const layout = direction === "horizontal" ? "gallery" : "full";
+  const encoded = encodeURIComponent(
+    JSON.stringify({
+      layout,
+      images: images.map((image) => ({
+        src: image.src,
+        alt: oneLine(image.altText),
+        caption: oneLine(image.caption ?? "").slice(0, CAPTION_MAX),
+      })),
+    }),
+  );
+  return `\`\`\`tidynest-images\n${encoded}\n\`\`\``;
+}
+
 /**
  * Removes every image of library asset `mediaId` from the body. Plain links to the file keep their
  * text. Blank lines left behind are collapsed so the surrounding paragraphs stay separate.

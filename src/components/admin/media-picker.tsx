@@ -7,7 +7,7 @@ import {
   summariseArticleImageStyle,
   withImageStyle,
 } from "@/lib/content/article-image-style";
-import { CAPTION_MAX, imagesMarkdown } from "@/lib/content/body-images";
+import { CAPTION_MAX, imageLayoutMarkdown } from "@/lib/content/body-images";
 import { cn } from "@/lib/cn";
 import { ImageStyleDialog } from "./article-image-style-editor";
 import { DeleteImageButton } from "./delete-image-button";
@@ -18,6 +18,7 @@ export type { PickerAsset } from "./upload-image";
 
 type PendingUpload = { key: string; file: File; altText: string; error: string | null };
 type Selection = { id: string; caption: string; style: ArticleImageStyle };
+type ImageDirection = "vertical" | "horizontal";
 
 export function MediaPicker({
   csrf,
@@ -45,6 +46,7 @@ export function MediaPicker({
   const ids = useId();
   const [uploads, setUploads] = useState<PendingUpload[]>([]);
   const [selected, setSelected] = useState<Selection[]>([]);
+  const [direction, setDirection] = useState<ImageDirection>("vertical");
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [progress, setProgress] = useState<string | null>(null);
@@ -121,12 +123,13 @@ export function MediaPicker({
   function insertSelected() {
     if (chosen.length === 0) return;
     onInsert(
-      imagesMarkdown(
+      imageLayoutMarkdown(
         chosen.map(({ asset, caption, style }) => ({
           src: withImageStyle(asset.src, style, imageStyles),
           altText: asset.altText,
           caption,
         })),
+        direction,
       ),
     );
     setSelected([]);
@@ -304,6 +307,32 @@ export function MediaPicker({
                 {chosen.length === 1 ? "1 image selected" : `${chosen.length} images selected`}. Captions are
                 optional and appear under each image. Use Edit to choose how each image is shown.
               </p>
+              <fieldset>
+                <legend className="mb-2 text-sm font-medium">Image arrangement</legend>
+                <div className="flex flex-wrap gap-4 text-sm">
+                  {(
+                    [
+                      ["vertical", "Vertical stack"],
+                      ["horizontal", "Horizontal row / gallery"],
+                    ] as const
+                  ).map(([value, label]) => (
+                    <label key={value} className="flex items-center gap-2">
+                      <input
+                        type="radio"
+                        name={`${ids}-direction`}
+                        value={value}
+                        checked={direction === value}
+                        onChange={() => setDirection(value)}
+                      />
+                      {label}
+                    </label>
+                  ))}
+                </div>
+                <p className="mt-1 text-xs text-muted">
+                  Horizontal galleries show two images per row on desktop (three when you add at least three);
+                  on small screens they stack vertically.
+                </p>
+              </fieldset>
               <ol className="max-h-48 space-y-3 overflow-y-auto">
                 {chosen.map(({ asset, caption, style }, index) => (
                   <li key={asset.id} className="flex items-start gap-3">
